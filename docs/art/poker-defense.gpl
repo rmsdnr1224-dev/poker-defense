@@ -1,0 +1,49 @@
+GIMP Palette
+Name: poker-defense
+Columns: 8
+#
+# 포커디펜스 고정 팔레트 (43색). 기준: docs/art/style-guide-v2.md 2장
+# Aseprite: 팔레트 메뉴 > Load Palette 로 이 파일을 불러옴
+ 14  16  20	01 night
+ 28  31  40	02 outline
+ 44  48  60	03 ink
+ 69  75  90	04 iron_dark
+107 115 133	05 iron
+141 153 174	06 foe_grey
+167 177 194	07 steel_melee
+211 216 224	08 silver
+239 230 207	09 ivory_ranged
+255 248 231	10 light
+ 27  53 102	11 spade_dark
+ 46  94 170	12 spade
+ 90 138 214	13 spade_mid
+143 179 240	14 spade_light
+126  31  18	15 heart_dark
+217  65  43	16 heart
+245 154 138	17 heart_light
+ 11  90  74	18 club_dark
+ 22 160 133	19 club
+127 224 201	20 club_light
+138 101  16	21 diamond_dark
+232 176  48	22 diamond
+255 224 138	23 diamond_light
+ 74  40 120	24 magic_dark
+155  93 229	25 magic
+205 168 245	26 magic_light
+ 18  38  31	27 felt_dark
+ 30  59  51	28 felt
+ 46  85  70	29 felt_light
+ 42  28  18	30 wood_darkest
+ 74  51  34	31 wood_dark
+117  80  47	32 wood
+160 116  68	33 wood_light
+242 200 160	34 skin_light
+201 138  98	35 skin
+138  90  60	36 skin_dark
+ 28 107  69	37 go_dark
+ 47 163 107	38 go
+184 115  51	39 rank_bronze
+111 227 242	40 rank_crystal
+242 123 192	41 rank_rose
+255 255 255	42 rank_platinum
+ 42  24  64	43 rank_obsidian
