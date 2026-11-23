@@ -1,0 +1,28 @@
+extends Node
+## 설정을 user://save.json 에 저장한다. (웹에서는 브라우저 저장소)
+
+const SAVE_PATH := "user://save.json"
+
+var data := {
+	"speed": 1,  # 시작 배속 (1 / 2)
+	"confirm": true,  # 다시 시작 확인 창
+}
+
+
+func _ready() -> void:
+	load_data()
+
+
+func load_data() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if parsed is Dictionary:
+		for k in parsed:
+			data[k] = parsed[k]
+
+
+func save() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
