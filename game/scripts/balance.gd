@@ -1,0 +1,82 @@
+class_name Balance
+extends RefCounted
+## 모든 규칙 수치를 여기 모은다 (= 프로토타입 v4.1 HTML 상수 그대로). 밸런스 조정은 이 파일만 고친다.
+
+# ---------- 카드 / 세계관 ----------
+const SUITS := ["♠", "♥", "♣", "♦"]
+const SUIT_COL := {"♠": Color("5b6c8f"), "♥": Color("e63946"), "♣": Color("2a9d8f"), "♦": Color("f4a261")}
+const KING := {"♠": "다윗", "♥": "샤를마뉴", "♣": "알렉산더", "♦": "카이사르"}
+const RIVAL := {"♠": "골리앗", "♥": "비두킨트", "♣": "다리우스 3세", "♦": "베르킨게토릭스"}
+const RIVAL_X := 1.3  # 숙적 상성: 숙적은 자기 상대 왕의 군대(같은 문양)에게 1.3배 피해
+
+# ---------- 병과 ----------
+const ROLES := ["근접", "원거리", "마법"]
+const ROLE_COL := {"근접": Color("c1121f"), "원거리": Color("3a86ff"), "마법": Color("9d4edd")}
+const MELEE_MAX := 8  # 2~8 근접
+const RANGED_MAX := 12  # 9~Q 원거리 / K~A 마법
+## 공격력 배율 dm, 공격 간격 iv(초), 사거리 rng(px), 범위 aoe(px, 마법만)
+const ROLE_MOD := {
+	"근접": {"dm": 1.6, "iv": 0.8, "rng": 200.0, "aoe": 0.0},
+	"원거리": {"dm": 1.1, "iv": 0.8, "rng": 330.0, "aoe": 0.0},
+	"마법": {"dm": 0.7, "iv": 1.4, "rng": 430.0, "aoe": 75.0},
+}
+
+# ---------- 족보 ----------
+const RANKS := ["노페어", "원페어", "투페어", "트리플", "스트레이트", "플러시", "풀하우스", "포카드", "스트레이트 플러시", "로열 스트레이트 플러시"]
+const TAG := ["HC", "1P", "2P", "3K", "ST", "FL", "FH", "4K", "SF", "RSF"]
+## 패 등급별 기본 공격력과 판매가 — 높은 패일수록 무조건 강함 (등급 역전 없음)
+const POWER := [8, 13, 20, 30, 80, 100, 120, 300, 800, 2000]
+const SELL := [3, 8, 15, 25, 40, 45, 50, 90, 200, 500]
+const BIG_HAND := 3  # 이 등급(트리플) 이상이면 소환 때 화면 번쩍 + 큰 글씨
+## 카드 창 확률 표와 족보 창 (카드를 잘 교체했을 때 한 판에 그 패가 나올 대략 확률)
+const ODDS := ["14.3%", "46.6%", "23.8%", "8.2%", "2.65%", "2.0%", "2.2%", "0.26%", "0.018%", "0.002%"]
+const ODDS_TEXT := ["7판에 1번", "2판에 1번", "4판에 1번", "12판에 1번", "38판에 1번", "50판에 1번", "45판에 1번", "390판에 1번", "5,500판에 1번", "5만 판에 1번"]
+const EXAMPLES := ["K♠ 9♥ 7♦ 4♣ 2♥", "8♠ 8♥ K♦ 5♣ 2♠", "8♠ 8♥ 5♦ 5♣ 2♠", "7♠ 7♥ 7♦ K♣ 2♠", "5♠ 6♥ 7♦ 8♣ 9♠", "A♥ J♥ 8♥ 5♥ 2♥", "9♠ 9♥ 9♦ 4♣ 4♠", "Q♠ Q♥ Q♦ Q♣ 3♠", "5♣ 6♣ 7♣ 8♣ 9♣", "10♦ J♦ Q♦ K♦ A♦"]
+
+# ---------- 판 / 라운드 ----------
+const LAST := 52  # 52라운드 = 카드 한 벌
+const PREP := 30.0  # 정비 시간(초). 배속과 무관하게 실제 시간으로 흐름
+const START_CHIPS := 30
+const WALL_HP := 100.0
+const HAND_SIZE := 5
+## 13판마다 숙적: 1명 → 2명 동맹 → 3명 동맹 → 4명 최종전
+const BOSS := {13: ["♥"], 26: ["♠", "♦"], 39: ["♥", "♣", "♦"], 52: ["♠", "♥", "♣", "♦"]}
+const BOSS_X := {13: 11.0, 26: 26.0, 39: 23.0, 52: 22.0}  # 숙적 체력 = 일반 적 체력 × 배율
+
+# ---------- 웨이브 ----------
+const HP_A := 5.0  # 일반 적 체력 = round(A + B×라운드 + C×라운드²)
+const HP_B := 3.0
+const HP_C := 0.8
+const WAVE_BASE := 12  # 일반 라운드 적 수 = min(WAVE_MAX, WAVE_BASE + WAVE_PER_ROUND×라운드)
+const WAVE_PER_ROUND := 2
+const WAVE_MAX := 30
+const BOSS_WAVE := 15  # 숙적 라운드의 일반 적 수
+const BOSS_SPAWN_GAP := 2.0  # 숙적은 0초부터 2초 간격, 일반 적은 1초부터 매초
+const ENEMY_SPD := 44.0  # 일반 적 이동속도 = 44 + 0~8 랜덤 (px/초)
+const ENEMY_SPD_RAND := 8.0
+const BOSS_SPD := 22.0
+const ENEMY_ATK := 1.0  # 벽 공격(초당) = 기본 + 라운드×ATK_PER_ROUND
+const BOSS_ATK := 8.0
+const ATK_PER_ROUND := 0.04
+
+# ---------- 경제 / 업그레이드 ----------
+const KILL_CHIP := 1  # 일반 적 처치 = 1 + floor(라운드/8)
+const KILL_CHIP_DIV := 8
+const BOSS_CHIP := 30  # 숙적 처치 = 30 + 라운드
+const CLEAR_CHIP := 10  # 라운드 클리어 = 10 + 라운드
+const UP_COST := 25  # 업그레이드 비용 = 25 + 20×레벨
+const UP_COST_STEP := 20
+const UP_DMG := 0.2  # 레벨당 공격력 +20%
+
+# ---------- 맵 ----------
+const CELL := 90.0
+const SIDE := 3  # 길 한쪽 칸 수
+const COLS := 6
+const ROWS := 16
+const TOP := 60.0
+const WALL_Y := 56.0
+const PATH_L := 270.0
+const PATH_R := 450.0
+const WORLD_W := 720.0
+const WORLD_H := TOP + ROWS * CELL + 90.0
+const SPAWN_Y := WORLD_H - 30.0
