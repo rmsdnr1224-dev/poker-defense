@@ -19,6 +19,7 @@ func _ready() -> void:
 	grad.fill_to = Vector2(0.5 + 0.7 * 0.94, 0.3)  # 반지름 = 대각선 70%
 	bg.texture = grad
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # 그라데이션은 Nearest 면 계단이 생김
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
 

@@ -1007,9 +1007,10 @@ func _build_ui() -> void:
 	over_sub = UI.label("", 28)
 	oc.add_child(over_lbl)
 	oc.add_child(over_sub)
-	var again := UI.button("다시 하기", _restart_now, UI.GREEN, Color("111111"), Vector2(260, 76), 30, 14)
-	again.size_flags_horizontal = SIZE_SHRINK_CENTER
-	oc.add_child(again)
+	for b in [UI.button("다시 하기", _restart_now, UI.GREEN, Color("111111"), Vector2(300, 76), 30, 14),
+			UI.button("시작 화면으로", Game.goto_menu, UI.BTN, Color.WHITE, Vector2(300, 76), 30, 14)]:
+		b.size_flags_horizontal = SIZE_SHRINK_CENTER
+		oc.add_child(b)
 
 	# ---- 다시 시작 확인 창 ----
 	var m := UI.modal(self, "다시 시작할까요?")
