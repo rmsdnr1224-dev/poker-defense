@@ -6,9 +6,9 @@ const BG := Color("151923")
 const BTN := Color("2f3a55")
 const TEXT := Color("eeeeee")
 const SUB := Color("9999aa")
-const GOLD := Color("ffd166")
+const GOLD := Color("e8b030")  # 팔레트 22 (♦와 공유, style-guide-v2 2장)
 const GREEN := Color("06d6a0")
-const RED := Color("ef476f")
+const RED := Color("d9412b")  # 팔레트 16 (♥와 공유) — 위험·다시 시작
 const DARK := Color("112200")
 
 static var _theme: Theme

@@ -28,10 +28,23 @@ const TAG := ["HC", "1P", "2P", "3K", "ST", "FL", "FH", "4K", "SF", "RSF"]
 ## 패 등급별 기본 공격력과 판매가 — 높은 패일수록 무조건 강함 (등급 역전 없음)
 const POWER := [8, 13, 20, 30, 80, 100, 120, 300, 800, 2000]
 const SELL := [3, 8, 15, 25, 40, 45, 50, 90, 200, 500]
-## 유닛 크기는 모두 같고, 패 등급은 발밑 받침 색·테두리로 구분 (decisions 12번: 도트는 크기 확대 금지)
-const RANK_COL := [Color("4a4f5c"), Color("8c6a4a"), Color("7f8a99"), Color("c9cfd8"), Color("d4a73a"),
-	Color("3fb5a5"), Color("4a7fe0"), Color("e05c7a"), Color("ff9a3c"), Color("fff0a0")]
-const SHINE_RANK := 4  # 이 등급(스트레이트) 이상은 받침 테두리가 반짝임
+## 유닛 크기는 모두 같고, 패 등급은 받침·테두리·반짝임으로 구분 (decisions 12번, docs/art/style-guide-v2.md 3-4절)
+## 색 뒤 숫자 = 팔레트 번호 (docs/art/poker-defense-38.gpl)
+## 받침 주색 / 받침 그늘색 (노페어 → 로열: 나무·돌·동·은·금·금·금·금·보라·빛)
+const RANK_COL := [Color("75502f"), Color("6b7385"), Color("c98a62"), Color("d3d8e0"), Color("e8b030"),  # 32 05 35 08 22
+	Color("e8b030"), Color("e8b030"), Color("e8b030"), Color("9b5de5"), Color("fff8e7")]  # 22 22 22 25 10
+const RANK_SHADE := [Color("4a3322"), Color("454b5a"), Color("8a5a3c"), Color("a7b1c2"), Color("8a6510"),  # 31 04 36 07 21
+	Color("8a6510"), Color("8a6510"), Color("8a6510"), Color("cda8f5"), Color("ffe08a")]  # 21 21 21 26 23
+## 유닛 테두리 (투명 = 없음): 풀하우스·포카드 금 23 / 스트레이트 플러시 보라 26 / 로열 빛 10(깜빡임)
+const RANK_EDGE := [Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT,
+	Color.TRANSPARENT, Color("ffe08a"), Color("ffe08a"), Color("cda8f5"), Color("fff8e7")]
+const EDGE_BLINK_RANK := 9  # 로열은 테두리가 깜빡임
+const EDGE_BLINK_SEC := 0.5
+## 반짝임 주기(초, 0 = 없음): 포카드 3 / 스트레이트 플러시 1.5 / 로열 0.7
+const SPARKLE_SEC := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 1.5, 0.7]
+const SPARKLE_SHOW := 0.25  # 반짝임 한 번이 보이는 시간
+const GEM_RANKS := [5, 6, 7]  # 받침에 문양색 보석 2점 (플러시·풀하우스·포카드)
+const CROWN_RANK := 9  # 받침 앞 작은 왕관 (로열)
 const BIG_HAND := 3  # 이 등급(트리플) 이상이면 소환 때 화면 번쩍 + 큰 글씨
 ## 카드 창 확률 표와 족보 창 (카드를 잘 교체했을 때 한 판에 그 패가 나올 대략 확률)
 const ODDS := ["14.3%", "46.6%", "23.8%", "8.2%", "2.65%", "2.0%", "2.2%", "0.26%", "0.018%", "0.002%"]
