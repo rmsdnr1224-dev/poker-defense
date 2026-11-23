@@ -4,14 +4,15 @@ extends RefCounted
 
 # ---------- 카드 / 세계관 ----------
 const SUITS := ["♠", "♥", "♣", "♦"]
-const SUIT_COL := {"♠": Color("5b6c8f"), "♥": Color("e63946"), "♣": Color("2a9d8f"), "♦": Color("f4a261")}
+## 색은 decisions.md 8·9번 (문양 4색 = 카드 글자·유닛·칩벽, 병과 3색)
+const SUIT_COL := {"♠": Color("2e5eaa"), "♥": Color("d9412b"), "♣": Color("16a085"), "♦": Color("e8b030")}
 const KING := {"♠": "다윗", "♥": "샤를마뉴", "♣": "알렉산더", "♦": "카이사르"}
 const RIVAL := {"♠": "골리앗", "♥": "비두킨트", "♣": "다리우스 3세", "♦": "베르킨게토릭스"}
 const RIVAL_X := 1.3  # 숙적 상성: 숙적은 자기 상대 왕의 군대(같은 문양)에게 1.3배 피해
 
 # ---------- 병과 ----------
 const ROLES := ["근접", "원거리", "마법"]
-const ROLE_COL := {"근접": Color("c1121f"), "원거리": Color("3a86ff"), "마법": Color("9d4edd")}
+const ROLE_COL := {"근접": Color("a7b1c2"), "원거리": Color("efe6cf"), "마법": Color("9b5de5")}
 const MELEE_MAX := 8  # 2~8 근접
 const RANGED_MAX := 12  # 9~Q 원거리 / K~A 마법
 ## 공격력 배율 dm, 공격 간격 iv(초), 사거리 rng(px), 범위 aoe(px, 마법만)

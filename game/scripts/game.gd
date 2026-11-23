@@ -566,12 +566,11 @@ func _draw_field() -> void:
 	# 칩벽
 	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WALL_Y), Color("3a2c1a"))
 	var w := wall / B.WALL_HP
-	var chip_cols := [Color("e63946"), Color("2a9d8f"), Color("264653"), Color("f4a261")]
 	for i in 18:
 		if i / 18.0 >= w:
 			break
 		var c := Vector2(20 + i * 40, 28)
-		f.draw_circle(c, 17, chip_cols[i % 4])
+		f.draw_circle(c, 17, B.SUIT_COL[B.SUITS[i % 4]])
 		for k in 7:  # 점선 테두리
 			f.draw_arc(c, 11, k * TAU / 7, k * TAU / 7 + TAU / 14, 4, Color.WHITE, 3)
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
@@ -593,8 +592,8 @@ func _draw_field() -> void:
 			if sel_u == Vector2i(x, y):
 				f.draw_arc(c, rad, 0, TAU, 48, Color.WHITE, 4)
 			f.draw_arc(c, rad + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
-			_text(c + Vector2(0, -8), u.suit + u.role[0], 20, Color.WHITE)
-			_text(c + Vector2(0, 12), B.TAG[u.rank], 14, Color.WHITE)
+			_text(c + Vector2(0, -8), u.suit + u.role[0], 20, UI.ink(B.SUIT_COL[u.suit]))
+			_text(c + Vector2(0, 12), B.TAG[u.rank], 14, UI.ink(B.SUIT_COL[u.suit]))
 	for e in fx:
 		f.draw_line(e.a, e.b, e.c, 3)
 		if e.r:
@@ -606,7 +605,7 @@ func _draw_field() -> void:
 			col = col.lerp(Color.WHITE, 0.6)
 		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2, s, s), col)
 		if e.boss:
-			_text(Vector2(e.x, e.y), e.suit, 34, Color.WHITE)
+			_text(Vector2(e.x, e.y), e.suit, 34, UI.ink(col))
 			_text(Vector2(e.x, e.y + 44), B.RIVAL[e.suit], 18, Color.WHITE)
 		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s, 5), Color.BLACK)
 		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s * maxf(0, e.hp / e.max), 5), UI.GREEN)
@@ -671,14 +670,13 @@ func render() -> void:
 		UI.paint(top, Color("3d5a80") if st == "swapped" else Color("4a7c59"))
 		bot_btns[i].modulate.a = 1.0 if open else 0.0
 		bot_btns[i].mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
-		var red: bool = c.s == "♥" or c.s == "♦"
 		var lbls: Array = card_lbls[i]
 		lbls[0].text = Poker.face(c.v)
 		lbls[1].text = c.s
 		for l in [lbls[0], lbls[1]]:
-			l.add_theme_color_override("font_color", Color("d62828") if red else Color("222222"))
+			l.add_theme_color_override("font_color", B.SUIT_COL[c.s])  # 4색 카드
 		lbls[2].text = Poker.role_of(c.v)
-		lbls[2].add_theme_color_override("font_color", B.ROLE_COL[Poker.role_of(c.v)])
+		lbls[2].add_theme_color_override("font_color", B.ROLE_COL[Poker.role_of(c.v)].darkened(0.45))  # 밝은 병과색은 카드 위에서 안 보여 어둡게
 		card_boxes[i].add_theme_stylebox_override("panel",
 			UI.box(Color("f4f1ea"), 12, UI.GOLD if i in ev[1] else Color.TRANSPARENT, 4))
 	for k in 10:
@@ -696,7 +694,7 @@ func render() -> void:
 	for i in pending.size():
 		var u: Dictionary = pending[i]
 		var b := UI.button("%s%s\n%s" % [u.suit, u.role[0], B.TAG[u.rank]], func(): sel_p = i; sel_u = NONE; render(),
-			B.SUIT_COL[u.suit], Color.WHITE, Vector2(46, 46), 14, 23)
+			B.SUIT_COL[u.suit], UI.ink(B.SUIT_COL[u.suit]), Vector2(46, 46), 14, 23)
 		var sb := UI.box(B.SUIT_COL[u.suit], 23, Color.WHITE if i == sel_p else B.ROLE_COL[u.role], 3)
 		sb.set_content_margin_all(0)
 		for k in ["normal", "hover", "pressed"]:
@@ -853,7 +851,7 @@ func _build_ui() -> void:
 	panel.add_child(tray_scroll)
 	var ups := _hbox(8, 54)
 	for s in B.ROLES:
-		var b := UI.button("", upgrade.bind(s), B.ROLE_COL[s], Color.WHITE, Vector2(0, 54), 18)
+		var b := UI.button("", upgrade.bind(s), B.ROLE_COL[s], UI.ink(B.ROLE_COL[s]), Vector2(0, 54), 18)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		up_btns[s] = b
 		ups.add_child(b)

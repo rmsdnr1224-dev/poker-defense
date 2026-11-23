@@ -31,8 +31,8 @@ func _ready() -> void:
 	var suits := HBoxContainer.new()
 	suits.alignment = BoxContainer.ALIGNMENT_CENTER
 	suits.add_theme_constant_override("separation", 18)
-	for s in ["♠", "♥", "♣", "♦"]:
-		suits.add_child(UI.label(s, 46, {"♠": Color("cfd8ff"), "♥": Color("e63946"), "♣": Color("9be7c4"), "♦": Color("f4a261")}[s]))
+	for s in Balance.SUITS:
+		suits.add_child(UI.label(s, 46, Balance.SUIT_COL[s]))
 	col.add_child(suits)
 	var title := UI.label("포커디펜스", 84, UI.GOLD)
 	title.add_theme_color_override("font_shadow_color", Color("6b4e00"))

@@ -61,6 +61,11 @@ static func paint(b: Button, bg: Color, fg := Color.WHITE, radius := 12, border 
 	b.add_theme_color_override("font_disabled_color", Color(fg, 0.35))
 
 
+## 배경색 위에서 읽히는 글자색 (밝은 배경 = 어두운 글자)
+static func ink(bg: Color) -> Color:
+	return Color("1a1a22") if bg.get_luminance() > 0.5 else Color.WHITE
+
+
 static func label(text: String, font_size := 22, color := TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
