@@ -6,8 +6,6 @@ const B := preload("res://scripts/balance.gd")
 const VIEW := Vector2(720, 1000)
 const FIELD_Y := 70.0
 const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
-const MAX_S := 1.8
-const MIN_S := VIEW.y / B.WORLD_H
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
 const MOUSE_ID := -100
 const NONE := Vector2i(-1, -1)
@@ -42,11 +40,12 @@ var pulse := false
 var clock := 0.0
 
 # ---------- 카메라 / 터치 ----------
-var cam_s := 0.8
+var zoom_i: int = B.ZOOM_DEFAULT
+var cam_s: float = B.ZOOM_STEPS[B.ZOOM_DEFAULT]
 var cam := Vector2.ZERO
 var ptrs := {}
 var drag = null  # {"s": 시작 화면좌표, "c": 시작 cam, "moved"}
-var pinch = null  # {"d": 손가락 거리, "s": 시작 배율}
+var pinch = null  # {"d": 마지막 단계 이동 때 손가락 거리}
 
 # ---------- UI ----------
 var font: Font
@@ -462,7 +461,6 @@ func _off() -> Vector2:
 
 
 func _clamp_cam() -> void:
-	cam_s = clampf(cam_s, MIN_S, MAX_S)
 	cam.x = 0.0 if B.WORLD_W * cam_s <= VIEW.x else clampf(cam.x, 0, B.WORLD_W - VIEW.x / cam_s)
 	cam.y = 0.0 if B.WORLD_H * cam_s <= VIEW.y else clampf(cam.y, 0, B.WORLD_H - VIEW.y / cam_s)
 
@@ -471,10 +469,14 @@ func _to_world(sp: Vector2) -> Vector2:
 	return (sp - _off()) / cam_s + cam
 
 
-func _zoom_at(sp: Vector2, ns: float) -> void:
+## 줌은 정해진 단계로만 (도트가 고르게 보이도록). sp 화면 위치의 전장 지점을 고정한 채 단계 이동
+func _zoom_step(sp: Vector2, delta: int) -> void:
+	var ni := clampi(zoom_i + delta, 0, B.ZOOM_STEPS.size() - 1)
+	if ni == zoom_i:
+		return
 	var w := _to_world(sp)
-	cam_s = ns
-	_clamp_cam()
+	zoom_i = ni
+	cam_s = B.ZOOM_STEPS[ni]
 	cam = w - (sp - _off()) / cam_s
 	_clamp_cam()
 
@@ -497,7 +499,7 @@ func _field_input(ev: InputEvent) -> void:
 			else:
 				_ptr_up(MOUSE_ID, ev.position)
 		elif ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			_zoom_at(ev.position, cam_s * (1.1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.1))
+			_zoom_step(ev.position, 1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif ev is InputEventMouseMotion:
 		_ptr_move(MOUSE_ID, ev.position)
 
@@ -508,7 +510,7 @@ func _ptr_down(id: int, p: Vector2) -> void:
 		drag = {"s": p, "c": cam, "moved": false}
 	elif ptrs.size() == 2:
 		var v: Array = ptrs.values()
-		pinch = {"d": maxf(1.0, v[0].distance_to(v[1])), "s": cam_s}
+		pinch = {"d": maxf(1.0, v[0].distance_to(v[1]))}
 		drag = null
 
 
@@ -518,7 +520,10 @@ func _ptr_move(id: int, p: Vector2) -> void:
 	ptrs[id] = p
 	if pinch and ptrs.size() == 2:
 		var v: Array = ptrs.values()
-		_zoom_at((v[0] + v[1]) / 2, pinch.s * v[0].distance_to(v[1]) / pinch.d)
+		var d := maxf(1.0, v[0].distance_to(v[1]))
+		if d / pinch.d >= B.PINCH_STEP or pinch.d / d >= B.PINCH_STEP:
+			_zoom_step((v[0] + v[1]) / 2, 1 if d > pinch.d else -1)
+			pinch.d = d
 	elif drag:
 		if p.distance_to(drag.s) > TAP_MOVE:
 			drag.moved = true
@@ -556,7 +561,7 @@ func _cell_rect(x: int, y: int) -> Rect2:
 func _draw_field() -> void:
 	var f := field
 	f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color("0f131c"))
-	f.draw_set_transform(_off() - cam * cam_s, 0, Vector2(cam_s, cam_s))
+	f.draw_set_transform((_off() - cam * cam_s).round(), 0, Vector2(cam_s, cam_s))
 	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WORLD_H), Color("1a2030"))
 	f.draw_rect(Rect2(B.PATH_L, 0, B.PATH_R - B.PATH_L, B.WORLD_H), Color("3b3226"))  # 길
 	for y in B.ROWS:
@@ -831,9 +836,9 @@ func _build_ui() -> void:
 	field.gui_input.connect(_field_input)
 	_place(field, Vector2(0, FIELD_Y), VIEW)
 	var zc := Color(0.157, 0.188, 0.275, 0.85)
-	_place(UI.button("+", func(): _zoom_at(VIEW / 2, cam_s * 1.25), zc, Color.WHITE, Vector2(58, 58), 30, 29),
+	_place(UI.button("+", func(): _zoom_step(VIEW / 2, 1), zc, Color.WHITE, Vector2(58, 58), 30, 29),
 		Vector2(650, 84), Vector2(58, 58))
-	_place(UI.button("−", func(): _zoom_at(VIEW / 2, cam_s / 1.25), zc, Color.WHITE, Vector2(58, 58), 30, 29),
+	_place(UI.button("−", func(): _zoom_step(VIEW / 2, -1), zc, Color.WHITE, Vector2(58, 58), 30, 29),
 		Vector2(650, 152), Vector2(58, 58))
 
 	# ---- 아래 패널 ----

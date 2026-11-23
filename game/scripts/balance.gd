@@ -81,3 +81,8 @@ const PATH_R := 450.0
 const WORLD_W := 720.0
 const WORLD_H := TOP + ROWS * CELL + 90.0
 const SPAWN_Y := WORLD_H - 30.0
+## 줌 단계 (전장 배율). 화면 720×1280 = 논리 240×427 × 3 이므로 배율 k/3 이면 도트 1개 = 화면 k픽셀(정수)
+## 넓게(×2, 전장 거의 전체) / 기본(×3) / 확대(×4) / 크게(×5)
+const ZOOM_STEPS := [2.0 / 3.0, 1.0, 4.0 / 3.0, 5.0 / 3.0]
+const ZOOM_DEFAULT := 1
+const PINCH_STEP := 1.25  # 두 손가락 거리가 이 비율만큼 벌어지거나 좁혀질 때마다 한 단계
