@@ -1,0 +1,1035 @@
+extends Control
+## 게임 화면 (프로토타입 v4.1 이식). 규칙·수치는 Balance, 족보는 Poker.
+## 화면: 상단 HUD 70 / 전장 720×1000 / 아래 패널 210. 전투는 계산식 판정, 고정 시간 간격(1/60초)으로 진행.
+
+const B := preload("res://scripts/balance.gd")
+const VIEW := Vector2(720, 1000)
+const FIELD_Y := 70.0
+const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
+const MAX_S := 1.8
+const MIN_S := VIEW.y / B.WORLD_H
+const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
+const MOUSE_ID := -100
+const NONE := Vector2i(-1, -1)
+
+# ---------- 상태 ----------
+var round_no := 1
+var chips := 0
+var wall := 0.0
+var lv := {}
+var grid := []  # [줄][칸] = 유닛 {"suit","rank","role","cd"} 또는 null
+var phase := "prep"  # prep / wave / over
+var speed := 1
+var paused := false
+var was_paused := false
+var toast = null  # {"text","t","big"}
+var flash := 0.0
+var fx := []
+var timer := 0.0
+var deck := []
+var hand := []
+var card_st := []  # open / swapped / kept
+var summoned := false
+var card_open := true
+var pending := []  # 대기 유닛
+var sel_p := -1  # 선택한 대기 유닛 번호
+var sel_u := NONE  # 선택한 배치 유닛 칸
+var enemies := []
+var spawn_q := []
+var wave_t := 0.0
+var acc := 0.0
+var pulse := false
+var clock := 0.0
+
+# ---------- 카메라 / 터치 ----------
+var cam_s := 0.8
+var cam := Vector2.ZERO
+var ptrs := {}
+var drag = null  # {"s": 시작 화면좌표, "c": 시작 cam, "moved"}
+var pinch = null  # {"d": 손가락 거리, "s": 시작 배율}
+
+# ---------- UI ----------
+var font: Font
+var round_lbl: Label
+var chip_lbl: Label
+var wall_lbl: Label
+var pause_btn: Button
+var speed_btn: Button
+var field: Control
+var card_win: PanelContainer
+var cw_title: Label
+var timer_lbl: Label
+var hand_lbl: Label
+var top_btns := []
+var bot_btns := []
+var card_boxes := []
+var card_lbls := []  # [숫자, 문양, 병과] × 5
+var all_btn: Button
+var sum_btn: Button
+var odds_cells := []
+var sel_lbl: Label
+var tray: HBoxContainer
+var up_btns := {}
+var card_btn: Button
+var go_btn: Button
+var act_bar: PanelContainer
+var act_txt: RichTextLabel
+var act_sell: Button
+var help: Control
+var over: Control
+var over_lbl: Label
+var over_sub: Label
+var restart_dim: Control
+
+
+func _ready() -> void:
+	theme = UI.theme()
+	font = ThemeDB.fallback_font
+	_build_ui()
+	_clamp_cam()
+	new_game()
+
+
+# ================= 판 진행 =================
+
+func new_game() -> void:
+	round_no = 1
+	chips = B.START_CHIPS
+	wall = B.WALL_HP
+	lv = {"근접": 0, "원거리": 0, "마법": 0}
+	grid = []
+	for y in B.ROWS:
+		var row := []
+		row.resize(B.COLS)
+		grid.append(row)
+	phase = "prep"
+	speed = int(SaveData.data.speed)
+	toast = null
+	flash = 0.0
+	paused = false
+	_sync_top_buttons()
+	start_prep()
+
+
+func start_prep() -> void:
+	phase = "prep"
+	timer = B.PREP
+	deck = Poker.make_deck()
+	hand = deck.slice(0, B.HAND_SIZE)
+	deck = deck.slice(B.HAND_SIZE)
+	card_st = ["open", "open", "open", "open", "open"]
+	summoned = false
+	card_open = true
+	pending = []
+	sel_p = -1
+	sel_u = NONE
+	enemies = []
+	spawn_q = []
+	wave_t = 0.0
+	fx = []
+	render()
+	for i in B.HAND_SIZE:
+		_pop(card_boxes[i])
+
+
+## 카드마다 '교체' 또는 '확정' 중 하나만, 한 번 누르면 되돌릴 수 없음
+func card_act(i: int, swap: bool) -> void:
+	if phase != "prep" or summoned or card_st[i] != "open":
+		return
+	if swap:
+		hand[i] = deck.pop_front()
+		card_st[i] = "swapped"
+		_pop(card_boxes[i])
+	else:
+		card_st[i] = "kept"
+	render()
+
+
+func swap_all() -> void:
+	if phase != "prep" or summoned:
+		return
+	for i in B.HAND_SIZE:
+		if card_st[i] == "open":
+			hand[i] = deck.pop_front()
+			card_st[i] = "swapped"
+			_pop(card_boxes[i])
+	render()
+
+
+func summon() -> void:
+	if phase != "prep" or summoned:
+		return
+	var ev := Poker.eval_hand(hand)
+	summoned = true
+	card_st = card_st.map(func(s): return "kept" if s == "open" else s)
+	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
+	sel_p = 0
+	card_open = false  # 소환하면 맵으로 돌아가서 배치
+	if ev[0] >= B.BIG_HAND:
+		flash = 1.2
+		show_toast(B.RANKS[ev[0]] + "!", ev[0])
+	render()
+
+
+func _empty_cells() -> Array:  # 벽 가까운 줄, 왼쪽 칸부터
+	var out := []
+	for y in B.ROWS:
+		for x in B.COLS:
+			if grid[y][x] == null:
+				out.append(Vector2i(x, y))
+	return out
+
+
+## 근접은 길 바로 옆, 원거리는 가운데, 마법은 바깥 (점수가 같으면 앞 칸 = 프로토타입의 안정 정렬 첫 원소)
+func _best_cell(role: String):
+	var pref: int = B.ROLES.find(role)
+	var best = null
+	var best_score := INF
+	for c in _empty_cells():
+		var d: int = B.SIDE - 1 - c.x if c.x < B.SIDE else c.x - B.SIDE
+		var score: float = c.y * 0.5 + absi(d - pref) * 3.0
+		if score < best_score:
+			best_score = score
+			best = c
+	return best
+
+
+func start_wave() -> void:
+	if phase != "prep":
+		return
+	if not summoned:
+		summon()
+	var sold := 0
+	while pending:
+		var u: Dictionary = pending.pop_front()
+		var cell = _best_cell(u.role)
+		if cell != null:
+			grid[cell.y][cell.x] = _placed(u)
+		else:
+			chips += B.SELL[u.rank]
+			sold += 1
+	if sold:
+		show_toast("자리가 없어 %d기 자동 판매" % sold, 0)
+	elif B.BOSS.has(round_no):
+		show_toast("숙적 등장: " + " · ".join(B.BOSS[round_no].map(func(s): return B.RIVAL[s])), 3)
+	sel_p = -1
+	phase = "wave"
+	wave_t = 0.0
+	card_open = false
+	_build_wave()
+	render()
+
+
+func _placed(u: Dictionary) -> Dictionary:
+	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0}
+
+
+# ================= 웨이브: 매초 1마리 =================
+
+func enemy_hp(r: int) -> int:
+	return roundi(B.HP_A + B.HP_B * r + B.HP_C * r * r)
+
+
+func _build_wave() -> void:
+	var boss: Array = B.BOSS.get(round_no, [])
+	var n: int = B.BOSS_WAVE if boss else mini(B.WAVE_MAX, B.WAVE_BASE + B.WAVE_PER_ROUND * round_no)
+	for k in boss.size():
+		spawn_q.append({"t": k * B.BOSS_SPAWN_GAP, "boss": true, "suit": boss[k], "o": spawn_q.size()})
+	for i in n:
+		spawn_q.append({"t": 1.0 + i, "boss": false, "suit": "", "o": spawn_q.size()})
+	spawn_q.sort_custom(func(a, b): return a.t < b.t or (a.t == b.t and a.o < b.o))
+
+
+func _spawn(q: Dictionary) -> void:
+	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
+	enemies.append({"x": B.PATH_L + 40 + randf() * (B.PATH_R - B.PATH_L - 80), "y": B.SPAWN_Y, "hp": hp, "max": hp,
+		"boss": q.boss, "suit": q.suit, "hit": 0.0,
+		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
+		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
+
+
+func sell_selected() -> void:
+	if phase == "over" or sel_u == NONE:
+		return
+	var u = grid[sel_u.y][sel_u.x]
+	if u == null:
+		return
+	chips += B.SELL[u.rank]
+	grid[sel_u.y][sel_u.x] = null
+	sel_u = NONE
+	render()
+
+
+func up_cost(role: String) -> int:
+	return B.UP_COST + B.UP_COST_STEP * lv[role]
+
+
+func upgrade(role: String) -> void:
+	var c := up_cost(role)
+	if chips < c:
+		return
+	chips -= c
+	lv[role] += 1
+	render()
+
+
+func unit_stat(u: Dictionary) -> Dictionary:
+	var m: Dictionary = B.ROLE_MOD[u.role]
+	return {"dmg": B.POWER[u.rank] * m.dm, "iv": m.iv, "rng": m.rng, "aoe": m.aoe}
+
+
+## 업그레이드 + 숙적 상성 (숙적은 자기 상대 왕의 군대에게 약함)
+func mult(u: Dictionary, enemy_suit: String) -> float:
+	var m: float = 1.0 + B.UP_DMG * lv[u.role]
+	if enemy_suit != "" and u.suit == enemy_suit:
+		m *= B.RIVAL_X
+	return m
+
+
+# ================= 전장 터치 (배치·이동은 언제나 가능) =================
+
+func cell_at(w: Vector2):
+	var r := floori((w.y - B.TOP) / B.CELL)
+	if r < 0 or r >= B.ROWS:
+		return null
+	if w.x >= 0 and w.x < B.PATH_L:
+		return Vector2i(floori(w.x / B.CELL), r)
+	if w.x >= B.PATH_R and w.x < B.WORLD_W:
+		return Vector2i(B.SIDE + floori((w.x - B.PATH_R) / B.CELL), r)
+	return null
+
+
+func on_field(w: Vector2) -> void:
+	var c = cell_at(w)
+	if c == null:
+		sel_u = NONE
+		render()
+		return
+	var cell = grid[c.y][c.x]
+	if cell != null:
+		if sel_u == c:  # 같은 유닛 다시 누르면 해제
+			sel_u = NONE
+		elif sel_u != NONE:  # 배치된 유닛끼리 자리 바꾸기
+			grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
+			grid[sel_u.y][sel_u.x] = cell
+			sel_u = c
+		elif sel_p >= 0 and sel_p < pending.size():  # 대기 유닛을 놓고, 원래 유닛은 대기열로
+			grid[c.y][c.x] = _placed(pending[sel_p])
+			pending[sel_p] = {"suit": cell.suit, "rank": cell.rank, "role": cell.role}
+		else:
+			sel_u = c
+			sel_p = -1
+		render()
+		return
+	if sel_p >= 0 and sel_p < pending.size():
+		grid[c.y][c.x] = _placed(pending[sel_p])
+		pending.remove_at(sel_p)
+		sel_p = 0 if pending else -1
+		render()
+		return
+	if sel_u != NONE:
+		grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
+		grid[sel_u.y][sel_u.x] = null
+		sel_u = c
+		render()
+
+
+# ================= 전투 =================
+
+static func col_x(c: int) -> float:
+	return c * B.CELL + B.CELL / 2 if c < B.SIDE else B.PATH_R + (c - B.SIDE) * B.CELL + B.CELL / 2
+
+
+static func row_y(r: int) -> float:
+	return B.TOP + r * B.CELL + B.CELL / 2
+
+
+func step(dt: float) -> void:
+	if phase == "prep":  # 정비 시간은 배속과 무관
+		timer -= dt
+		if timer <= 0:
+			start_wave()
+		return
+	for k in speed:
+		if phase != "wave":
+			return
+		_wave_step(dt)
+
+
+func _wave_step(dt: float) -> void:
+	wave_t += dt
+	while spawn_q and spawn_q[0].t <= wave_t:
+		_spawn(spawn_q.pop_front())
+	for e in enemies:
+		if e.y > B.WALL_Y + 14:
+			e.y -= e.spd * dt
+		else:
+			wall -= e.atk * dt
+		e.hit -= dt
+	for y in B.ROWS:
+		for x in B.COLS:
+			var u = grid[y][x]
+			if u == null:
+				continue
+			u.cd -= dt
+			if u.cd > 0:
+				continue
+			var st := unit_stat(u)
+			var up := Vector2(col_x(x), row_y(y))
+			var best = null
+			for e in enemies:
+				if e.hp > 0 and up.distance_to(Vector2(e.x, e.y)) <= st.rng and (best == null or e.y < best.y):
+					best = e
+			if best == null:
+				u.cd = 0.0
+				continue
+			var bp := Vector2(best.x, best.y)
+			if st.aoe:
+				for e in enemies:
+					if e.hp > 0 and bp.distance_to(Vector2(e.x, e.y)) <= st.aoe:
+						e.hp -= st.dmg * mult(u, e.suit)
+						e.hit = 0.1
+				fx.append({"a": up, "b": bp, "c": B.ROLE_COL["마법"], "t": 0.18, "r": st.aoe})
+			else:
+				best.hp -= st.dmg * mult(u, best.suit)
+				best.hit = 0.1
+				fx.append({"a": up, "b": bp, "c": B.ROLE_COL[u.role], "t": 0.12, "r": 0.0})
+			u.cd = st.iv
+	var alive := []
+	for e in enemies:
+		if e.hp > 0:
+			alive.append(e)
+		else:
+			chips += B.BOSS_CHIP + round_no if e.boss else B.KILL_CHIP + floori(round_no / float(B.KILL_CHIP_DIV))
+	enemies = alive
+	for f in fx:
+		f.t -= dt
+	fx = fx.filter(func(f): return f.t > 0)
+	if wall <= 0:
+		wall = 0.0
+		game_over(false)
+		return
+	if not spawn_q and not enemies:
+		chips += B.CLEAR_CHIP + round_no
+		if round_no >= B.LAST:
+			game_over(true)
+			return
+		round_no += 1
+		show_toast("라운드 클리어!", 0)
+		start_prep()
+
+
+func game_over(win: bool) -> void:
+	phase = "over"
+	over_lbl.text = "52라운드 클리어!" if win else "칩벽이 무너졌어요"
+	over_sub.text = "" if win else "도달: %d라운드" % round_no
+	over.show()
+
+
+func show_toast(text: String, r: int) -> void:
+	toast = {"text": text, "t": 1.6, "big": r >= B.BIG_HAND}
+
+
+func _process(delta: float) -> void:
+	var dt := minf(0.05, delta)
+	clock += dt
+	if not paused:  # 일시정지: 시간만 멈추고 배치·업그레이드·카드 조작은 가능
+		acc += dt
+		while acc >= FIXED_DT:
+			acc -= FIXED_DT
+			step(FIXED_DT)
+	if toast:
+		toast.t -= dt
+		if toast.t <= 0:
+			toast = null
+	if flash > 0:
+		flash -= dt
+	if phase == "prep":
+		var sec := ceili(timer)
+		timer_lbl.text = "⏱ %d" % sec
+		go_btn.text = "시작 (%d)" % sec
+	elif phase == "wave":
+		go_btn.text = "웨이브 중"
+		refresh_hud()
+	card_btn.modulate = Color.WHITE.lerp(Color(1.6, 1.3, 1.3), (sin(clock * TAU) + 1) / 2) if pulse else Color.WHITE
+	field.queue_redraw()
+
+
+# ================= 카메라 (줌·이동) =================
+
+func _off() -> Vector2:
+	return Vector2(maxf(0, (VIEW.x - B.WORLD_W * cam_s) / 2), maxf(0, (VIEW.y - B.WORLD_H * cam_s) / 2))
+
+
+func _clamp_cam() -> void:
+	cam_s = clampf(cam_s, MIN_S, MAX_S)
+	cam.x = 0.0 if B.WORLD_W * cam_s <= VIEW.x else clampf(cam.x, 0, B.WORLD_W - VIEW.x / cam_s)
+	cam.y = 0.0 if B.WORLD_H * cam_s <= VIEW.y else clampf(cam.y, 0, B.WORLD_H - VIEW.y / cam_s)
+
+
+func _to_world(sp: Vector2) -> Vector2:
+	return (sp - _off()) / cam_s + cam
+
+
+func _zoom_at(sp: Vector2, ns: float) -> void:
+	var w := _to_world(sp)
+	cam_s = ns
+	_clamp_cam()
+	cam = w - (sp - _off()) / cam_s
+	_clamp_cam()
+
+
+## 한 손가락 탭 = 선택/배치, 한 손가락 끌기 = 이동, 두 손가락 = 줌, 마우스 휠 = 줌
+func _field_input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		if ev.pressed:
+			_ptr_down(ev.index, ev.position)
+		else:
+			_ptr_up(ev.index, ev.position)
+	elif ev is InputEventScreenDrag:
+		_ptr_move(ev.index, ev.position)
+	elif ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return  # 터치가 흉내 낸 마우스 이벤트는 무시 (두 번 처리 방지)
+	elif ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_ptr_down(MOUSE_ID, ev.position)
+			else:
+				_ptr_up(MOUSE_ID, ev.position)
+		elif ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_zoom_at(ev.position, cam_s * (1.1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.1))
+	elif ev is InputEventMouseMotion:
+		_ptr_move(MOUSE_ID, ev.position)
+
+
+func _ptr_down(id: int, p: Vector2) -> void:
+	ptrs[id] = p
+	if ptrs.size() == 1:
+		drag = {"s": p, "c": cam, "moved": false}
+	elif ptrs.size() == 2:
+		var v: Array = ptrs.values()
+		pinch = {"d": maxf(1.0, v[0].distance_to(v[1])), "s": cam_s}
+		drag = null
+
+
+func _ptr_move(id: int, p: Vector2) -> void:
+	if not ptrs.has(id):
+		return
+	ptrs[id] = p
+	if pinch and ptrs.size() == 2:
+		var v: Array = ptrs.values()
+		_zoom_at((v[0] + v[1]) / 2, pinch.s * v[0].distance_to(v[1]) / pinch.d)
+	elif drag:
+		if p.distance_to(drag.s) > TAP_MOVE:
+			drag.moved = true
+		if drag.moved:
+			cam = drag.c - (p - drag.s) / cam_s
+			_clamp_cam()
+
+
+func _ptr_up(id: int, p: Vector2) -> void:
+	if not ptrs.has(id):
+		return
+	if drag and not drag.moved and ptrs.size() == 1:
+		on_field(_to_world(p))
+	ptrs.erase(id)
+	if ptrs.size() < 2:
+		pinch = null
+	if ptrs.is_empty():
+		drag = null
+
+
+# ================= 그리기 =================
+
+func _text(pos: Vector2, s: String, fs: int, color: Color, outline := 0) -> void:
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var base := Vector2(pos.x - w / 2, pos.y + (font.get_ascent(fs) - font.get_descent(fs)) / 2)
+	if outline:
+		field.draw_string_outline(font, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, color.a))
+	field.draw_string(font, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+
+
+func _cell_rect(x: int, y: int) -> Rect2:
+	return Rect2(col_x(x) - B.CELL / 2 + 3, row_y(y) - B.CELL / 2 + 3, B.CELL - 6, B.CELL - 6)
+
+
+func _draw_field() -> void:
+	var f := field
+	f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color("0f131c"))
+	f.draw_set_transform(_off() - cam * cam_s, 0, Vector2(cam_s, cam_s))
+	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WORLD_H), Color("1a2030"))
+	f.draw_rect(Rect2(B.PATH_L, 0, B.PATH_R - B.PATH_L, B.WORLD_H), Color("3b3226"))  # 길
+	for y in B.ROWS:
+		for x in B.COLS:
+			f.draw_rect(_cell_rect(x, y), Color("2a3550"), false, 2)
+	f.draw_rect(Rect2(B.PATH_L, B.WORLD_H - 60, B.PATH_R - B.PATH_L, 60), Color(0.937, 0.278, 0.435, 0.25))  # 적 출현 지점
+	# 칩벽
+	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WALL_Y), Color("3a2c1a"))
+	var w := wall / B.WALL_HP
+	var chip_cols := [Color("e63946"), Color("2a9d8f"), Color("264653"), Color("f4a261")]
+	for i in 18:
+		if i / 18.0 >= w:
+			break
+		var c := Vector2(20 + i * 40, 28)
+		f.draw_circle(c, 17, chip_cols[i % 4])
+		for k in 7:  # 점선 테두리
+			f.draw_arc(c, 11, k * TAU / 7, k * TAU / 7 + TAU / 14, 4, Color.WHITE, 3)
+	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
+	if su:
+		f.draw_arc(Vector2(col_x(sel_u.x), row_y(sel_u.y)), unit_stat(su).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
+	if sel_p >= 0 or sel_u != NONE:  # 놓을 수 있는 칸 표시
+		for y in B.ROWS:
+			for x in B.COLS:
+				if grid[y][x] == null:
+					f.draw_rect(_cell_rect(x, y), Color(1, 1, 1, 0.06))
+	for y in B.ROWS:
+		for x in B.COLS:
+			var u = grid[y][x]
+			if u == null:
+				continue
+			var c := Vector2(col_x(x), row_y(y))
+			var rad: float = 22 + u.rank * 1.6
+			f.draw_circle(c, rad, B.SUIT_COL[u.suit])
+			if sel_u == Vector2i(x, y):
+				f.draw_arc(c, rad, 0, TAU, 48, Color.WHITE, 4)
+			f.draw_arc(c, rad + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
+			_text(c + Vector2(0, -8), u.suit + u.role[0], 20, Color.WHITE)
+			_text(c + Vector2(0, 12), B.TAG[u.rank], 14, Color.WHITE)
+	for e in fx:
+		f.draw_line(e.a, e.b, e.c, 3)
+		if e.r:
+			f.draw_circle(e.b, e.r, Color(0.616, 0.306, 0.867, 0.25))
+	for e in enemies:
+		var s := 60.0 if e.boss else 24.0
+		var col: Color = B.SUIT_COL[e.suit] if e.boss else Color("8d99ae")
+		if e.hit > 0:  # 피격 표시
+			col = col.lerp(Color.WHITE, 0.6)
+		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2, s, s), col)
+		if e.boss:
+			_text(Vector2(e.x, e.y), e.suit, 34, Color.WHITE)
+			_text(Vector2(e.x, e.y + 44), B.RIVAL[e.suit], 18, Color.WHITE)
+		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s, 5), Color.BLACK)
+		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s * maxf(0, e.hp / e.max), 5), UI.GREEN)
+	f.draw_set_transform(Vector2.ZERO)
+	if flash > 0:
+		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(1, 0.82, 0.4, flash * 0.25))
+	if toast:
+		var a := minf(1.0, toast.t)
+		_text(VIEW / 2, toast.text, 64 if toast.big else 38, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
+	if paused:
+		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0, 0, 0, 0.35))
+		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE)
+		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE)
+
+
+func _pop(c: Control) -> void:  # 패 등장 강조
+	c.pivot_offset = c.size / 2
+	c.scale = Vector2(1.15, 1.15)
+	create_tween().tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ================= UI 갱신 =================
+
+static func stage_of(r: int) -> int:
+	return 1 if r <= 13 else 2 if r <= 26 else 3 if r <= 39 else 4
+
+
+func refresh_hud() -> void:
+	var k := (round_no - 1) % 13 + 1
+	var boss := (" 숙적 " + "".join(B.BOSS[round_no])) if B.BOSS.has(round_no) else ""
+	round_lbl.text = "%d단계 · R%d (%s%s)" % [stage_of(round_no), round_no, Poker.face(14 if k == 1 else k), boss]
+	chip_lbl.text = "칩 %d" % chips
+	wall_lbl.text = "벽 %d" % ceili(wall)
+	var cnt := {"근접": 0, "원거리": 0, "마법": 0}
+	for row in grid:
+		for u in row:
+			if u:
+				cnt[u.role] += 1
+	for s in B.ROLES:
+		up_btns[s].text = "%s Lv%d · %d기\n%d칩" % [s, lv[s], cnt[s], up_cost(s)]
+		up_btns[s].modulate.a = 0.45 if chips < up_cost(s) else 1.0
+
+
+func render() -> void:
+	refresh_hud()
+	var prep := phase == "prep"
+	var ev := Poker.eval_hand(hand)
+	var r: int = ev[0]
+	hand_lbl.text = ("소환: " if summoned else "현재 패: ") + B.RANKS[r]
+	card_win.visible = prep and card_open and not summoned
+	cw_title.text = "R%d 카드 뽑기" % round_no
+	card_btn.disabled = not prep or summoned
+	pulse = prep and not summoned and not card_open
+	card_btn.text = "웨이브 중" if not prep else "소환 완료" if summoned else "카드 창 열림" if card_open else "카드 창 열기 (%s)" % B.RANKS[r]
+	for i in B.HAND_SIZE:
+		var c: Dictionary = hand[i]
+		var st: String = card_st[i]
+		var open := st == "open" and prep and not summoned
+		var top: Button = top_btns[i]
+		top.text = "확정" if open or st == "kept" else "교체됨"
+		top.mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
+		UI.paint(top, Color("3d5a80") if st == "swapped" else Color("4a7c59"))
+		bot_btns[i].modulate.a = 1.0 if open else 0.0
+		bot_btns[i].mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
+		var red: bool = c.s == "♥" or c.s == "♦"
+		var lbls: Array = card_lbls[i]
+		lbls[0].text = Poker.face(c.v)
+		lbls[1].text = c.s
+		for l in [lbls[0], lbls[1]]:
+			l.add_theme_color_override("font_color", Color("d62828") if red else Color("222222"))
+		lbls[2].text = Poker.role_of(c.v)
+		lbls[2].add_theme_color_override("font_color", B.ROLE_COL[Poker.role_of(c.v)])
+		card_boxes[i].add_theme_stylebox_override("panel",
+			UI.box(Color("f4f1ea"), 12, UI.GOLD if i in ev[1] else Color.TRANSPARENT, 4))
+	for k in 10:
+		var now := k == r
+		odds_cells[k][0].add_theme_stylebox_override("panel", UI.box(UI.GOLD if now else Color.TRANSPARENT, 6))
+		for l in [odds_cells[k][1], odds_cells[k][2]]:
+			l.add_theme_color_override("font_color", Color("222222") if now else UI.TEXT)
+	all_btn.disabled = not prep or summoned or not card_st.has("open")
+	sum_btn.disabled = not prep or summoned
+	go_btn.disabled = not prep
+	for n in tray.get_children():
+		n.queue_free()
+	if pending.is_empty():
+		tray.add_child(UI.label("대기 유닛 없음", 18, UI.SUB))
+	for i in pending.size():
+		var u: Dictionary = pending[i]
+		var b := UI.button("%s%s\n%s" % [u.suit, u.role[0], B.TAG[u.rank]], func(): sel_p = i; sel_u = NONE; render(),
+			B.SUIT_COL[u.suit], Color.WHITE, Vector2(46, 46), 14, 23)
+		var sb := UI.box(B.SUIT_COL[u.suit], 23, Color.WHITE if i == sel_p else B.ROLE_COL[u.role], 3)
+		sb.set_content_margin_all(0)
+		for k in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(k, sb)
+		b.add_theme_constant_override("line_spacing", -4)
+		tray.add_child(b)
+	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
+	act_bar.visible = su != null
+	if su:
+		act_txt.text = "[b][color=#%s]%s %s[/color][/b]의 [b][color=#%s]%s[/color][/b] · %s\n공격 %d · 빈 칸=이동, 다른 유닛=자리 바꾸기" % [
+			B.SUIT_COL[su.suit].to_html(false), su.suit, B.KING[su.suit], B.ROLE_COL[su.role].to_html(false), su.role,
+			B.RANKS[su.rank], roundi(unit_stat(su).dmg * mult(su, ""))]
+		act_sell.text = "판매 +%d칩" % B.SELL[su.rank]
+	if prep and not summoned:
+		sel_lbl.text = "카드를 뽑아 유닛을 소환하세요"
+	elif sel_p >= 0:
+		sel_lbl.text = "대기 유닛 선택됨 → 빈 칸이나 유닛을 누르세요"
+	elif not prep:
+		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
+	else:
+		sel_lbl.text = "유닛을 누르면 이동·판매 / 준비되면 시작"
+
+
+func _sync_top_buttons() -> void:
+	speed_btn.text = "%d배속" % speed
+	UI.paint(speed_btn, UI.GOLD if speed == 2 else Color("2a3042"), Color("222222") if speed == 2 else Color.WHITE, 10,
+		UI.GOLD if speed == 2 else Color("555566"))
+	pause_btn.text = "▶" if paused else "⏸"
+	UI.paint(pause_btn, UI.RED if paused else Color("2a3042"), Color.WHITE, 10, UI.RED if paused else Color("555566"))
+
+
+# ================= 버튼 =================
+
+func _toggle_pause() -> void:
+	paused = not paused
+	_sync_top_buttons()
+
+
+func _toggle_speed() -> void:
+	speed = 2 if speed == 1 else 1
+	_sync_top_buttons()
+
+
+## 다시 시작: 언제든 가능 (확인 창은 설정에서 끌 수 있음). 확인 창이 떠 있는 동안 멈춤
+func _on_restart() -> void:
+	if not SaveData.data.confirm:
+		_restart_now()
+		return
+	was_paused = paused
+	paused = true
+	_sync_top_buttons()
+	restart_dim.show()
+
+
+func _restart_now() -> void:
+	restart_dim.hide()
+	over.hide()
+	new_game()
+
+
+func _restart_cancel() -> void:
+	restart_dim.hide()
+	paused = was_paused
+	_sync_top_buttons()
+
+
+# ================= UI 만들기 =================
+
+func _place(c: Control, pos: Vector2, sz: Vector2) -> Control:
+	c.position = pos
+	c.size = sz
+	add_child(c)
+	return c
+
+
+func _panel(bg: Color, radius: int, border := Color.TRANSPARENT, bw := 0, pad := Vector2(14, 14)) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := UI.box(bg, radius, border, bw)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+func _left(text: String, fs: int, color := UI.TEXT) -> Label:
+	var l := UI.label(text, fs, color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return l
+
+
+func _hbox(gap: int, h := 0.0) -> HBoxContainer:
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", gap)
+	b.custom_minimum_size.y = h
+	return b
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = UI.BG
+	_place(bg, Vector2.ZERO, Vector2(720, 1280))
+	# ---- 상단 HUD ----
+	var hud_bg := ColorRect.new()
+	hud_bg.color = Color("1d2230")
+	_place(hud_bg, Vector2.ZERO, Vector2(720, 70))
+	var hud := _hbox(6)
+	_place(hud, Vector2(10, 0), Vector2(700, 70))
+	round_lbl = _left("", 19)
+	chip_lbl = _left("", 19, UI.GOLD)
+	wall_lbl = _left("", 19, UI.GOLD)
+	round_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	hud.add_child(round_lbl)
+	for l in [chip_lbl, wall_lbl]:
+		l.custom_minimum_size.x = 82
+		hud.add_child(l)
+	var hb := Color("2a3042")
+	var bd := Color("555566")
+	for b in [UI.button("족보", func(): help.show(), hb, Color.WHITE, Vector2(66, 46), 21, 10, bd),
+			UI.button("⏸", _toggle_pause, hb, Color.WHITE, Vector2(56, 46), 22, 10, bd),
+			UI.button("⭯", _on_restart, hb, Color.WHITE, Vector2(56, 46), 22, 10, bd),
+			UI.button("", _toggle_speed, hb, Color.WHITE, Vector2(92, 46), 22, 10, bd)]:
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		hud.add_child(b)
+	pause_btn = hud.get_child(4)
+	speed_btn = hud.get_child(6)
+
+	# ---- 전장 ----
+	field = Control.new()
+	field.clip_contents = true
+	field.mouse_filter = MOUSE_FILTER_STOP
+	field.draw.connect(_draw_field)
+	field.gui_input.connect(_field_input)
+	_place(field, Vector2(0, FIELD_Y), VIEW)
+	var zc := Color(0.157, 0.188, 0.275, 0.85)
+	_place(UI.button("+", func(): _zoom_at(VIEW / 2, cam_s * 1.25), zc, Color.WHITE, Vector2(58, 58), 30, 29),
+		Vector2(650, 84), Vector2(58, 58))
+	_place(UI.button("−", func(): _zoom_at(VIEW / 2, cam_s / 1.25), zc, Color.WHITE, Vector2(58, 58), 30, 29),
+		Vector2(650, 152), Vector2(58, 58))
+
+	# ---- 아래 패널 ----
+	var panel := VBoxContainer.new()
+	panel.add_theme_constant_override("separation", 6)
+	_place(panel, Vector2(14, 1074), Vector2(692, 196))
+	sel_lbl = _left("", 19, Color("ccccdd"))
+	sel_lbl.custom_minimum_size.y = 24
+	panel.add_child(sel_lbl)
+	var tray_scroll := ScrollContainer.new()
+	tray_scroll.custom_minimum_size.y = 46
+	tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tray = _hbox(8, 46)
+	tray_scroll.add_child(tray)
+	panel.add_child(tray_scroll)
+	var ups := _hbox(8, 54)
+	for s in B.ROLES:
+		var b := UI.button("", upgrade.bind(s), B.ROLE_COL[s], Color.WHITE, Vector2(0, 54), 18)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		up_btns[s] = b
+		ups.add_child(b)
+	panel.add_child(ups)
+	var btns := _hbox(10, 54)
+	card_btn = UI.button("", func(): card_open = true; render(), UI.RED, Color.WHITE, Vector2(0, 54), 23)
+	go_btn = UI.button("", start_wave, UI.GREEN, Color("110022"), Vector2(0, 54), 23)
+	for b in [card_btn, go_btn]:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		btns.add_child(b)
+	panel.add_child(btns)
+
+	# ---- 카드 뽑기 미니창 ----
+	card_win = _panel(Color("1b2132"), 20, UI.GOLD, 3)
+	_place(card_win, Vector2(12, 200), Vector2(696, 0))
+	var cw := VBoxContainer.new()
+	cw.add_theme_constant_override("separation", 10)
+	card_win.add_child(cw)
+	var head := _hbox(10)
+	cw_title = _left("", 24)
+	cw_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	timer_lbl = UI.label("", 26)
+	timer_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(cw_title)
+	head.add_child(timer_lbl)
+	head.add_child(UI.button("맵 보기 ▾", func(): card_open = false; render(), Color("3a4258"), Color.WHITE, Vector2(0, 44), 20, 10))
+	cw.add_child(head)
+	hand_lbl = UI.label("", 24, Color("7fdbff"))
+	hand_lbl.custom_minimum_size.y = 34
+	cw.add_child(hand_lbl)
+	var cards := _hbox(8)
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in B.HAND_SIZE:
+		var slot := VBoxContainer.new()
+		slot.custom_minimum_size.x = 124
+		slot.add_theme_constant_override("separation", 8)
+		var top := UI.button("확정", card_act.bind(i, false), Color("4a7c59"), Color.WHITE, Vector2(0, 62), 24)
+		var bot := UI.button("교체", card_act.bind(i, true), Color("3d5a80"), Color.WHITE, Vector2(0, 62), 24)
+		var box := PanelContainer.new()
+		box.custom_minimum_size.y = 130
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 0)
+		var lbls := [UI.label("", 40), UI.label("", 32), UI.label("", 15)]
+		for l in lbls:
+			col.add_child(l)
+		box.add_child(col)
+		for n in [top, box, bot]:
+			slot.add_child(n)
+		top_btns.append(top)
+		bot_btns.append(bot)
+		card_boxes.append(box)
+		card_lbls.append(lbls)
+		cards.add_child(slot)
+	cw.add_child(cards)
+	var cwb := _hbox(10, 60)
+	all_btn = UI.button("남은 카드 전부교체", swap_all, UI.BTN, Color.WHITE, Vector2(0, 60), 23)
+	sum_btn = UI.button("소환하기", summon, UI.RED, Color.WHITE, Vector2(0, 60), 23)
+	for b in [all_btn, sum_btn]:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		cwb.add_child(b)
+	cw.add_child(cwb)
+	var odds_box := _panel(Color("141a28"), 12, Color.TRANSPARENT, 0, Vector2(14, 10))
+	var grid_c := GridContainer.new()
+	grid_c.columns = 2
+	grid_c.add_theme_constant_override("h_separation", 14)
+	grid_c.add_theme_constant_override("v_separation", 4)
+	odds_box.add_child(grid_c)
+	odds_cells.resize(10)
+	for k in range(9, -1, -1):
+		var cell := _panel(Color.TRANSPARENT, 6, Color.TRANSPARENT, 0, Vector2(6, 3))
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
+		var row := _hbox(4)
+		var name_l := _left(B.RANKS[k], 18)
+		name_l.size_flags_horizontal = SIZE_EXPAND_FILL
+		var pct := UI.label(B.ODDS[k], 18)
+		row.add_child(name_l)
+		row.add_child(pct)
+		cell.add_child(row)
+		grid_c.add_child(cell)
+		odds_cells[k] = [cell, name_l, pct]
+	cw.add_child(odds_box)
+	var hint := UI.label("확률은 카드를 잘 교체했을 때 한 판에 그 패가 나올 확률(대략)이에요.", 16, UI.SUB)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cw.add_child(hint)
+
+	# ---- 판매 바 ----
+	act_bar = _panel(Color(0.078, 0.094, 0.141, 0.95), 14, Color("444455"), 2, Vector2(12, 0))
+	_place(act_bar, Vector2(12, 982), Vector2(696, 76))
+	var ab := _hbox(10)
+	act_txt = RichTextLabel.new()
+	act_txt.bbcode_enabled = true
+	act_txt.fit_content = true
+	act_txt.scroll_active = false
+	act_txt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	act_txt.add_theme_font_size_override("normal_font_size", 19)
+	act_txt.add_theme_font_size_override("bold_font_size", 19)
+	act_txt.size_flags_horizontal = SIZE_EXPAND_FILL
+	act_txt.size_flags_vertical = SIZE_SHRINK_CENTER
+	act_txt.mouse_filter = MOUSE_FILTER_IGNORE
+	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(0, 56), 21)
+	var close := UI.button("닫기", func(): sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(0, 56), 21)
+	for n in [act_txt, act_sell, close]:
+		if n is Button:
+			n.size_flags_vertical = SIZE_SHRINK_CENTER
+		ab.add_child(n)
+	act_bar.add_child(ab)
+
+	# ---- 족보 창 ----
+	help = ColorRect.new()
+	help.color = Color(0.031, 0.039, 0.063, 0.96)
+	help.visible = false
+	_place(help, Vector2.ZERO, Vector2(720, 1280))
+	var body := RichTextLabel.new()
+	body.bbcode_enabled = true
+	body.add_theme_font_size_override("normal_font_size", 20)
+	body.add_theme_font_size_override("bold_font_size", 20)
+	body.add_theme_constant_override("table_h_separation", 8)
+	body.add_theme_constant_override("table_v_separation", 10)
+	body.text = _help_bbcode()
+	body.position = Vector2(22, 90)
+	body.size = Vector2(676, 1170)
+	help.add_child(body)
+	var hc := UI.button("닫기", func(): help.hide(), UI.GREEN, Color("111111"), Vector2(110, 52), 22)
+	hc.position = Vector2(588, 20)
+	help.add_child(hc)
+
+	# ---- 게임 끝 ----
+	over = ColorRect.new()
+	over.color = Color(0, 0, 0, 0.8)
+	over.visible = false
+	_place(over, Vector2.ZERO, Vector2(720, 1280))
+	var oc := VBoxContainer.new()
+	oc.alignment = BoxContainer.ALIGNMENT_CENTER
+	oc.add_theme_constant_override("separation", 24)
+	oc.set_anchors_preset(PRESET_FULL_RECT)
+	over.add_child(oc)
+	over_lbl = UI.label("", 36)
+	over_sub = UI.label("", 28)
+	oc.add_child(over_lbl)
+	oc.add_child(over_sub)
+	var again := UI.button("다시 하기", _restart_now, UI.GREEN, Color("111111"), Vector2(260, 76), 30, 14)
+	again.size_flags_horizontal = SIZE_SHRINK_CENTER
+	oc.add_child(again)
+
+	# ---- 다시 시작 확인 창 ----
+	var m := UI.modal(self, "다시 시작할까요?")
+	restart_dim = m[0]
+	var note := _left("지금 판은 저장되지 않아요.", 20, UI.SUB)
+	m[1].add_child(note)
+	for spec in [["처음부터 다시 시작", _restart_now, UI.RED], ["시작 화면으로", Game.goto_menu, UI.BTN],
+			["계속하기", _restart_cancel, UI.BTN]]:
+		m[1].add_child(UI.button(spec[0], spec[1], spec[2], Color.WHITE, Vector2(0, 76), 26, 14))
+
+
+func _help_bbcode() -> String:
+	var h := "[font_size=24][color=#ffd166]족보 (위로 갈수록 강함)[/color][/font_size]\n[table=5]"
+	for t in ["패", "예시", "공격", "판매", "확률"]:
+		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+	for r in range(9, -1, -1):
+		h += "[cell][b]%s[/b][/cell][cell]%s[/cell][cell]%d[/cell][cell]%d[/cell][cell][font_size=16]%s[/font_size][/cell]" % [
+			B.RANKS[r], B.EXAMPLES[r], B.POWER[r], B.SELL[r], B.ODDS_TEXT[r]]
+	h += "[/table]\n[font_size=17][color=#9999aa]한 패에 유닛 1기. 확률은 카드를 잘 교체했을 때 기준(대략).[/color][/font_size]\n\n"
+	h += "[font_size=24][color=#ffd166]병과 = 족보 카드 중 가장 높은 숫자[/color][/font_size]\n[table=3]"
+	for t in ["숫자", "병과", "특징"]:
+		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+	for spec in [["2~8", "근접", "공격 강함, 사거리 짧음 → 길 옆"], ["9~Q", "원거리", "빠른 단일 공격, 중간 사거리 → 가운데 칸"],
+			["K~A", "마법", "사거리 가장 김, 범위 공격, 느림 → 바깥 칸"]]:
+		h += "[cell]%s[/cell][cell][b][color=#%s]%s[/color][/b][/cell][cell]%s[/cell]" % [spec[0], B.ROLE_COL[spec[1]].to_html(false), spec[1], spec[2]]
+	h += "[/table]\n[font_size=17][color=#9999aa]풀하우스는 트리플 숫자, A-2-3-4-5 스트레이트는 5 기준. 문양은 그 카드의 문양(같은 숫자가 여럿이면 랜덤).[/color][/font_size]\n\n"
+	h += "[font_size=24][color=#ffd166]네 왕과 숙적 (숙적은 상대 왕의 군대에게 %s배 피해)[/color][/font_size]\n[table=4]" % str(B.RIVAL_X)
+	for t in ["문양", "왕", "숙적", "등장 라운드"]:
+		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+	for s in B.SUITS:
+		var rounds := B.BOSS.keys().filter(func(k): return s in B.BOSS[k]).map(func(k): return str(k))
+		h += "[cell][font_size=26][color=#%s]%s[/color][/font_size][/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [
+			B.SUIT_COL[s].to_html(false), s, B.KING[s], B.RIVAL[s], "·".join(rounds)]
+	h += "[/table]\n[font_size=17][color=#9999aa]52라운드 = 카드 한 벌. 13라운드 1명 → 26라운드 2명 동맹 → 39라운드 3명 동맹 → 52라운드 4명 최종전.[/color][/font_size]"
+	return h
