@@ -6,6 +6,7 @@ const B := preload("res://scripts/balance.gd")
 const VIEW := Vector2(720, 1000)
 const FIELD_Y := 70.0
 const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
+const UNIT_R := 24.0  # 유닛 원 반지름 (모든 등급 같음)
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
 const MOUSE_ID := -100
 const NONE := Vector2i(-1, -1)
@@ -591,14 +592,22 @@ func _draw_field() -> void:
 			var u = grid[y][x]
 			if u == null:
 				continue
-			var c := Vector2(col_x(x), row_y(y))
-			var rad: float = 22 + u.rank * 1.6
-			f.draw_circle(c, rad, B.SUIT_COL[u.suit])
+			# 발밑 받침: 패 등급 색 + 테두리 (높은 등급은 반짝임)
+			var plate := Rect2(col_x(x) - 33, row_y(y) + 22, 66, 18)
+			var pc: Color = B.RANK_COL[u.rank]
+			var shine: bool = u.rank >= B.SHINE_RANK
+			var edge := pc.lightened(0.45)
+			if shine:
+				edge = edge.lerp(Color.WHITE, (sin(clock * 5 + x + y) + 1) / 2)
+			f.draw_rect(plate, pc)
+			f.draw_rect(plate, edge, false, 3 if shine else 2)
+			_text(plate.get_center(), B.TAG[u.rank], 14, UI.ink(pc))
+			var c := Vector2(col_x(x), row_y(y) - 6)
+			f.draw_circle(c, UNIT_R, B.SUIT_COL[u.suit])
 			if sel_u == Vector2i(x, y):
-				f.draw_arc(c, rad, 0, TAU, 48, Color.WHITE, 4)
-			f.draw_arc(c, rad + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
-			_text(c + Vector2(0, -8), u.suit + u.role[0], 20, UI.ink(B.SUIT_COL[u.suit]))
-			_text(c + Vector2(0, 12), B.TAG[u.rank], 14, UI.ink(B.SUIT_COL[u.suit]))
+				f.draw_arc(c, UNIT_R, 0, TAU, 48, Color.WHITE, 4)
+			f.draw_arc(c, UNIT_R + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
+			_text(c, u.suit + u.role[0], 20, UI.ink(B.SUIT_COL[u.suit]))
 	for e in fx:
 		f.draw_line(e.a, e.b, e.c, 3)
 		if e.r:
