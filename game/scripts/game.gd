@@ -593,22 +593,20 @@ func _draw_field() -> void:
 			if u == null:
 				continue
 			var c := Vector2(col_x(x), row_y(y) - 8)
-			_draw_plate(u, Rect2(col_x(x) - 33, row_y(y) + 25, 66, 16))
+			_draw_plate(u, Rect2(col_x(x) - 42, row_y(y) + 19, 84, 24))  # 논리 28×8 × 3
 			f.draw_circle(c, UNIT_R, B.SUIT_COL[u.suit])
 			if sel_u == Vector2i(x, y):
 				f.draw_arc(c, UNIT_R, 0, TAU, 48, Color.WHITE, 4)
 			f.draw_arc(c, UNIT_R + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
-			var edge: Color = B.RANK_EDGE[u.rank]
-			if u.rank == B.EDGE_BLINK_RANK and fmod(clock, B.EDGE_BLINK_SEC * 2) > B.EDGE_BLINK_SEC:
-				edge.a = 0.3
+			var edge := _edge_col(u.rank)
 			if edge.a > 0:  # 등급 테두리
 				f.draw_arc(c, UNIT_R + 7, 0, TAU, 48, edge, 2)
 			_text(c, u.suit + u.role[0], 20, UI.ink(B.SUIT_COL[u.suit]))
 			var period: float = B.SPARKLE_SEC[u.rank]
 			if period > 0 and fmod(clock + (x + y) * 0.37, period) < B.SPARKLE_SHOW:  # 반짝임 (칸마다 시점 어긋나게)
 				var sp := c + Vector2(UNIT_R * 0.7, -UNIT_R * 0.7)
-				f.draw_line(sp - Vector2(7, 0), sp + Vector2(7, 0), Color.WHITE, 2)
-				f.draw_line(sp - Vector2(0, 7), sp + Vector2(0, 7), Color.WHITE, 2)
+				f.draw_line(sp - Vector2(7, 0), sp + Vector2(7, 0), B.SPARKLE_COL, 2)
+				f.draw_line(sp - Vector2(0, 7), sp + Vector2(0, 7), B.SPARKLE_COL, 2)
 	for e in fx:
 		f.draw_line(e.a, e.b, e.c, 3)
 		if e.r:
@@ -636,22 +634,25 @@ func _draw_field() -> void:
 		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE)
 
 
-## 발밑 받침: 등급 재질 색(주색 + 아래 그늘) + 보석 2점 / 왕관, 등급 글자
+## 발밑 받침: 등급 색 단색 타원 + 1px 외곽선, 등급 글자
 func _draw_plate(u: Dictionary, r: Rect2) -> void:
+	var pts := PackedVector2Array()
+	for k in 24:
+		var a := k * TAU / 24
+		pts.append(r.get_center() + Vector2(cos(a) * r.size.x / 2, sin(a) * r.size.y / 2))
 	var pc: Color = B.RANK_COL[u.rank]
-	field.draw_rect(r, pc)
-	field.draw_rect(Rect2(r.position.x, r.end.y - 4, r.size.x, 4), B.RANK_SHADE[u.rank])
-	if u.rank in B.GEM_RANKS:
-		for gx in [r.position.x + 8, r.end.x - 8]:
-			field.draw_circle(Vector2(gx, r.get_center().y), 4, B.SUIT_COL[u.suit])
-			field.draw_circle(Vector2(gx, r.get_center().y), 4, Color("1c1f28"), false, 1)
-	if u.rank == B.CROWN_RANK:  # 받침 앞 작은 왕관 (금 22 + 그늘 21)
-		var b := Vector2(r.position.x + 10, r.end.y - 2)
-		var crown := PackedVector2Array([b, b + Vector2(0, -10), b + Vector2(4, -5), b + Vector2(7, -12),
-			b + Vector2(10, -5), b + Vector2(14, -10), b + Vector2(14, 0)])
-		field.draw_colored_polygon(crown, B.RANK_COL[4])
-		field.draw_polyline(crown + PackedVector2Array([b]), B.RANK_SHADE[4], 1)
+	field.draw_colored_polygon(pts, pc)
+	pts.append(pts[0])
+	field.draw_polyline(pts, B.PLATE_LINE, 1)
 	_text(r.get_center(), B.TAG[u.rank], 14, UI.ink(pc))
+
+
+func _edge_col(rank: int) -> Color:
+	if rank == B.RANK_COL.size() - 1:  # 로열: 네 왕의 문양 4색 순환
+		return B.SUIT_COL[B.SUITS[int(clock / B.RSF_EDGE_SEC) % 4]]
+	if rank == B.RANK_COL.size() - 2:  # 스트레이트 플러시: 두 색 교대
+		return B.SF_EDGE[int(clock / B.SF_EDGE_SEC) % 2]
+	return B.RANK_COL[rank] if rank >= B.EDGE_FROM else Color.TRANSPARENT
 
 
 func _pop(c: Control) -> void:  # 패 등장 강조
