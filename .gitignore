@@ -1,0 +1,11 @@
+# Godot
+.godot/
+*.translation
+# 빌드 결과물
+build/
+# 서명 키·비밀 정보는 절대 커밋하지 않는다
+*.keystore
+*.jks
+export_credentials.cfg
+.env
+.remember/
