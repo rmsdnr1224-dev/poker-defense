@@ -11,8 +11,14 @@
 | A1 도트 파이프라인 | **Wargroove** 개발 인터뷰 | Aseprite 파일을 그대로 엔진에 넣어 **프레임 길이·태그**를 아티스트가 쥐고 감 | 우리는 Aseprite GUI를 못 쓰므로 같은 역할을 `art/pixel/*.txt` + `art/build_sprites.py`가 맡음(동작=파일, 프레임=`---`) | 위와 같음 |
 | A1 정수 배율 규칙 | **Kingdom: Two Crowns** (Raw Fury) 픽셀아트 인터뷰 | "픽셀아트는 임의의 배율로 확대할 수 없다(일관성이 깨진다)" — UI·글자 크기를 맞추는 데 공이 든다 | 논리 240×427 × **정수 배율**(결정 12)과 줌 ×2~×5 정수 단계를 그대로 지킴. 도구는 1배 원본만 내보냄 | [gamedeveloper.com](https://www.gamedeveloper.com/design/-i-kingdom-two-crowns-i-and-the-practical-intersection-of-pixel-art-and-roguelike-design) |
 
+| A3 숙적 4명 48×48 (크기 설계) | 픽셀아트 실루엣 QA 글 — "**주인공·졸개·보스의 크기 관계 자체가 실루엣 정보**", 스프라이트를 **순검정으로 채워** 알아볼 수 있는지 보는 검사 / Hollow Knight 보스 크기에 대한 분석(핸드드로잉이라 픽셀 사례는 아님) | 크기 차이를 **디자인 요소로** 다루고, 검정 채우기로 검사한다 | 유닛 24·적 16·숙적 48을 **칸 30 논리px 격자 위 한 줄**로 세운 `_contact_scale_x3.png`와, 같은 그림을 전부 검게 칠한 `_contact_silhouette_x3.png`를 도구가 자동 출력하게 함. 숙적 4명이 검정만으로 구분되는 것을 확인 | [freegamesprites](https://freegamesprites.com/pt/news/sprite-silhouette-test-character-readability), [bugnet.io](https://bugnet.io/blog/how-to-make-pixel-art-that-reads-clearly) |
+| A3 숙적 공격 2프레임 | **Severed**(Drinkbox Studios) 개발 이야기 | "공격 예고(tell)를 아주 넉넉하게" 주고, 공격을 모을 때 적이 **커지거나 시각적으로 조밀해진다** | 공격 1프레임 = 무기를 크게 치켜든 예비동작(예고), 2프레임 = 타격. 2프레임뿐이라 1프레임을 통째로 예고에 씀 | [gamedeveloper.com](https://www.gamedeveloper.com/art/creating-terrifying-memorable-2d-monsters) |
+| A3 일반 적·숙적 색·외곽선 | **Guacamelee**(Drinkbox Studios) | 난전에서 적이 묻히지 않게 **또렷한 외곽선과 색**을 준다 | 일반 적은 회색 `#8D99AE` 단색 + 자동 외곽선(플레이어 유닛의 문양 4색과 섞이지 않음), 숙적은 **문양 어둠 톤**(채도 낮춤·결정 7) + 금속 장식 | 위와 같음 |
+| A3 일반 적 걷기 2프레임 | 픽셀 워크사이클 기법 글 (itch.io) | 한 발을 **1px 들고** 다른 발은 디딘 상태로 두 프레임을 번갈아 쓴다 | 16×16 적의 2프레임 = 왼발만 1px 들기(발 위치·피벗은 고정) | [itch.io 블로그](https://itch.io/blog/526535/pixel-art-walk-cycle-animation) |
+
 ## 확인 못 함 / 다음에 찾아볼 것
 - **카드 4색 덱의 실제 사례**(Balatro, 온라인 포커의 4색 덱 등): A5 카드 작업 때 찾아본다. 지금 문양 4색(결정 9)은 자체 결정이고 실제 게임 레퍼런스로 검증하지 않았다.
 - **타워디펜스 유닛의 등급·강화 표시**(Plants vs. Zombies의 고깔·양동이처럼 크기 대신 **덧붙이는 물건**으로 표시): A4 등급 받침 작업 때 찾아본다.
 - Kingdom Rush·Plants vs. Zombies의 실제 스프라이트 크기 수치: 공개 자료를 못 찾음(에셋 추출 자료는 저작권상 쓰지 않음).
-- A2 유닛은 **1차 격자를 그린 뒤** 위 레퍼런스를 찾아 확인하는 순서가 됐다(결정 39가 작업 중에 추가됨). 다음 에셋(A3~A5)부터는 **그리기 전에** 먼저 찾아 기록한다.
+- A2 유닛은 **1차 격자를 그린 뒤** 위 레퍼런스를 찾아 확인하는 순서가 됐다(결정 39가 작업 중에 추가됨). **A3부터는 그리기 전에 찾았다.**
+- 숙적 4명의 역사 고증 자료(비늘 갑옷·늑대 가죽·날개 투구·키다리스의 실제 생김새): 이번엔 `style-guide-v1` 2-2의 콘셉트 메모만 보고 그렸다. A5 숙적 초상 32×32 때 박물관·백과 자료로 한 번 확인하는 편이 좋겠다.

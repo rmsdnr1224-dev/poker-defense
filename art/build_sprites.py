@@ -192,6 +192,45 @@ def contact_units(scale=3, cell=30):
     return out
 
 
+def contact_scale(scale=3, cell=30):
+    """유닛·일반 적·숙적을 한 줄에 나란히 — 칸 30 논리px 격자 위에서 크기 비교 (실제 화면 배율 3)."""
+    want = [("units", "unit_heart_melee_idle"), ("enemies", "enemy_all_soldier_walk"),
+            ("bosses", "boss_spade_goliath_walk"), ("bosses", "boss_heart_widukind_walk"),
+            ("bosses", "boss_diamond_vercingetorix_walk"), ("bosses", "boss_club_darius_walk")]
+    got = [(f, Image.open(ASSETS / d / f"{f}.png").convert("RGBA"))
+           for d, f in want if (ASSETS / d / f"{f}.png").exists()]
+    if not got:
+        return None
+    pad, base = 4, 52
+    wide = sum(sh.height + pad for _, sh in got) + pad
+    wide = -(-wide // cell) * cell  # 칸 단위로 올림
+    img = Image.new("RGBA", (wide * scale, (base + 4) * scale), FELT + (255,))
+    for gx in range(0, wide * scale, cell * scale):  # 배치 칸 격자
+        for y in range(img.height):
+            img.putpixel((gx, y), FELT_LIGHT + (255,))
+    for x in range(img.width):  # 바닥선
+        img.putpixel((x, base * scale), FELT_LIGHT + (255,))
+    cx = pad
+    for _, sh in got:
+        fw = sh.height
+        f0 = sh.crop((0, 0, fw, sh.height)).resize((fw * scale, sh.height * scale), Image.NEAREST)
+        img.alpha_composite(f0, (cx * scale, base * scale - f0.height))
+        cx += fw + pad
+    out = PREVIEW / "_contact_scale_x3.png"
+    img.save(out)
+    # 실루엣 검사: 전부 검게 칠해도 무엇인지 알아볼 수 있어야 한다 (references.md 참고)
+    sil = img.copy()
+    px = sil.load()
+    base_rgb = FELT + (255,)
+    grid_rgb = FELT_LIGHT + (255,)
+    for y in range(sil.height):
+        for x in range(sil.width):
+            if px[x, y] not in (base_rgb, grid_rgb):
+                px[x, y] = NIGHT + (255,)
+    sil.save(PREVIEW / "_contact_silhouette_x3.png")
+    return out
+
+
 def verify(path, w, h, n):
     """자체 검사: 시트 크기, 팔레트 밖 색 없음, 반투명 없음, 종류별 캔버스·여백 규격."""
     kind = path.name.split("_")[0]
@@ -245,10 +284,10 @@ def main():
             warns += warn
             built.append((path, w, h, n, opaque))
             print(f"  {path.relative_to(ROOT)}  {w}x{h} x{n}프레임  칠한 픽셀 {opaque}")
-    c = contact_units()
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트. 검사 통과 (크기·투명·팔레트·여백).")
-    if c:
-        print(f"검수 시트: {c.relative_to(ROOT)}")
+    for c in (contact_units(), contact_scale()):
+        if c:
+            print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:
         print(f"  [주의] {w}")
     return 0
