@@ -67,3 +67,12 @@
 29. **렌더 직교(orthographic) 크기 2.4 m 승인**. artist는 `style-guide-v2` 4-2 표에 기록, coder의 `game/tools/render_sprites.py`가 이 값을 쓴다. 1 논리픽셀 = 10 cm, 모델 총 높이 200 cm도 함께 승인
 30. **`style-guide-v2.md` 181~194줄 v1 등급 표 잔해 삭제**: artist가 지운다 (현행은 3-4절 RANK_COL 표)
 
+## 2026-11-24 21:00 팀장 결정 (총괄 20:55 방향 변경 반영)
+31. **×2 줌에서 전장 전체가 안 들어오는 문제**: coder 선택지 ①번 **그대로 유지**. 전장 세계 530 논리px vs 뷰 333 논리px이라 정수 배율로는 ×1(유닛 24px, 터치 어려움)밖에 없음. ×2에서 칩벽 + 배치 16줄 전부가 보이고 맨 아래 적 출현 띠 30 논리px만 끌어서 보면 되므로 충분. **×1 '전체 보기' 단계는 추가하지 않음**
+32. **Blender/FBX 렌더 경로 전체 보류**: 총괄 20:55 변경(아트는 팀이 직접 도트 제작)으로 백로그 2번·4번 취소. 이미 만든 `game/tools/render_sprites.py`·`.ps1`은 **지우지 않고 보관**(나중에 3D 모델이 생기면 재사용). 미정 항목(직교 크기, 태양광·환경광 세기, 램프 2단, 재질 이름 목록)과 FBX 애니메이션 검증, 결정 28·29는 **보류 상태로 둠** — 지금은 아무도 이 스크립트를 쓰지 않음
+33. **아트 직접 제작 시 파일 담당 경계** (규칙 2 보완):
+   - artist: `art/`(`art/pixel/*.txt`, `art/build_sprites.py`, `art/preview/`)와 `docs/art/`, 그리고 빌드 스크립트가 만드는 `game/assets/`의 **PNG 결과물**까지 쓸 수 있다
+   - coder: `game/`의 코드·씬(`*.gd`, `*.tscn`, `project.godot`)과 `game/tools/` 전담. artist는 Godot 코드를 수정하지 않는다
+   - 에셋을 게임에 연결하는 일(A6)은 coder가 한다
+34. **git 포함 범위**: `art/pixel/*.txt`(원본 격자)와 `art/preview/*.png`(검수용, 8배 확대)는 **git 포함**(작고 검수에 필요). `art/render/`(Blender 중간물)는 **git 제외** — `.gitignore`에 추가함
+

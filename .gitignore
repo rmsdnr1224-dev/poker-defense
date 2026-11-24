@@ -11,3 +11,6 @@ export_credentials.cfg
 .remember/
 
 .claude/settings.local.json
+
+# Blender 렌더 중간물 (결정 34)
+art/render/
