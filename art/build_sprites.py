@@ -1,0 +1,236 @@
+"""격자 txt -> 게임용 PNG 시트 빌드 (백로그 A1).
+
+사용법:  python art/build_sprites.py
+입력:    art/pixel/*.txt       (기호 격자. 기호표는 docs/art/pixel-symbols.md)
+출력:    game/assets/<종류>/*.png   동작별 가로 한 줄 시트 (1배 원본)
+         art/preview/*_x8.png       8배 확대 검수용
+         art/preview/_contact_units_x3.png  유닛 전체를 칸 30 논리px·화면 배율 3으로 본 검수 시트
+
+규격 근거: docs/art/style-guide-v2.md 1-3·4-6·7-1, docs/decisions.md 12·15·33
+빌드 후 자체 검사(크기·투명·팔레트 밖 색·사방 1px 여백)를 자동으로 돌린다.
+"""
+
+from pathlib import Path
+import sys
+from PIL import Image
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # 콘솔 코드페이지 무관하게 한글 출력
+
+ROOT = Path(__file__).resolve().parent.parent
+GPL = ROOT / "docs" / "art" / "poker-defense.gpl"
+PIXEL = ROOT / "art" / "pixel"
+PREVIEW = ROOT / "art" / "preview"
+ASSETS = ROOT / "game" / "assets"
+
+# 기호 = 팔레트 순서. 0~9 -> 팔레트 01~10, a~z -> 11~36, A~G -> 37~43. '.' = 투명
+SYMBOLS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
+TRANSPARENT = "."
+
+# 문양 자리표시자: R = 문양 어둠, S = 문양 기본, T = 문양 밝음, '*' = 5x5 문양 기호 자리
+SUIT_RAMP = {"spade": "abd", "heart": "efg", "club": "hij", "diamond": "klm"}
+SUIT_ORDER = ["spade", "heart", "club", "diamond"]  # ui_all_suits_5x5.txt 프레임 순서
+MARK_INK = "9"  # 문양 기호 색 = 10 빛 (style-guide-v2 3-1)
+
+FOLDER = {"unit": "units", "enemy": "enemies", "boss": "bosses",
+          "ui": "ui", "card": "cards", "fx": "fx", "map": "map", "wall": "map"}
+# 종류별 허용 캔버스 크기 (style-guide-v2 1-3)
+SIZE = {"unit": [(24, 24)], "enemy": [(16, 16)], "boss": [(48, 48), (48, 56)]}
+MARGIN = {"unit": 1, "boss": 1}  # 사방 1px 비움 (등급 테두리 셰이더 자리)
+
+FELT = (30, 59, 51)        # 28 펠트 — 미리보기 배경 (전장 바닥색)
+NIGHT = (14, 16, 20)       # 01 밤 — 프레임 구분선
+FELT_LIGHT = (46, 85, 70)  # 29 펠트 밝음 — 칸 격자
+
+
+def load_palette():
+    """poker-defense.gpl -> {기호: (r,g,b)}"""
+    cols = []
+    for line in GPL.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith(("GIMP", "Name:", "Columns:", "#")):
+            continue
+        p = line.split()
+        cols.append((int(p[0]), int(p[1]), int(p[2])))
+    assert len(cols) == len(SYMBOLS), f"팔레트가 {len(cols)}색 — 기호표는 {len(SYMBOLS)}색 기준"
+    return dict(zip(SYMBOLS, cols))
+
+
+PAL = load_palette()
+
+
+def parse(path):
+    """txt -> [프레임], 프레임 = 같은 길이의 문자열 목록. '#' 주석, '---' 프레임 구분."""
+    frames, cur = [], []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.rstrip()
+        if line.startswith("#") or not line.strip():
+            continue
+        if set(line.strip()) == {"-"}:
+            if cur:
+                frames.append(cur)
+                cur = []
+            continue
+        cur.append(line)
+    if cur:
+        frames.append(cur)
+    assert frames, f"{path.name}: 프레임이 없음"
+    w = max(len(r) for f in frames for r in f)
+    out = []
+    for f in frames:
+        out.append([r.ljust(w, TRANSPARENT) for r in f])
+    h = len(out[0])
+    for i, f in enumerate(out):
+        assert len(f) == h, f"{path.name}: {i + 1}번 프레임 높이가 {len(f)} (1번은 {h})"
+    return out
+
+
+def suit_masks():
+    """ui_all_suits_5x5.txt에서 문양별 5x5 마스크를 읽어 온다 (기호 모양의 단일 출처)."""
+    frames = parse(PIXEL / "ui_all_suits_5x5.txt")
+    assert len(frames) == 4, "ui_all_suits_5x5.txt는 프레임 4개(♠♥♣♦)"
+    masks = {}
+    for suit, f in zip(SUIT_ORDER, frames):
+        assert len(f) == 5 and len(f[0]) == 5, "문양 기호는 5x5"
+        masks[suit] = [[c != TRANSPARENT for c in row] for row in f]
+    return masks
+
+
+def apply_suit(frames, suit, masks, name):
+    """R/S/T 자리표시자를 문양 램프로, '*' 5x5 블록을 문양 기호로 바꾼다."""
+    dark, base, light = SUIT_RAMP[suit]
+    out = []
+    for frame in frames:
+        grid = [list(r) for r in frame]
+        stars = [(y, x) for y, r in enumerate(grid) for x, c in enumerate(r) if c == "*"]
+        if stars:
+            y0 = min(y for y, _ in stars)
+            x0 = min(x for _, x in stars)
+            assert len(stars) == 25 and max(y for y, _ in stars) == y0 + 4 \
+                and max(x for _, x in stars) == x0 + 4, f"{name}: '*' 문양 자리는 5x5 꽉 찬 블록이어야 함"
+            for y, x in stars:
+                grid[y][x] = MARK_INK if masks[suit][y - y0][x - x0] else "S"
+        trans = {"R": dark, "S": base, "T": light}
+        out.append(["".join(trans.get(c, c) for c in row) for row in grid])
+    return out
+
+
+def render(frames, name):
+    """프레임들을 가로 한 줄 시트 PNG로 저장하고 (경로, 폭, 높이, 장수)를 돌려준다."""
+    kind = name.split("_")[0]
+    h, w = len(frames[0]), len(frames[0][0])
+    img = Image.new("RGBA", (w * len(frames), h), (0, 0, 0, 0))
+    for i, frame in enumerate(frames):
+        for y, row in enumerate(frame):
+            for x, c in enumerate(row):
+                if c == TRANSPARENT:
+                    continue
+                assert c in PAL, f"{name}: {y + 1}행 {x + 1}열의 '{c}'는 기호표에 없음"
+                img.putpixel((i * w + x, y), PAL[c] + (255,))
+    out = ASSETS / FOLDER.get(kind, "misc") / f"{name}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out)
+    save_preview(img, w, len(frames), name)
+    return out, w, h, len(frames)
+
+
+def save_preview(sheet, fw, n, name, scale=8):
+    bg = Image.new("RGBA", (sheet.width * scale, sheet.height * scale), FELT + (255,))
+    bg.alpha_composite(sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST))
+    for i in range(1, n):  # 프레임 구분선
+        for y in range(bg.height):
+            bg.putpixel((i * fw * scale, y), NIGHT + (255,))
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    bg.save(PREVIEW / f"{name}_x8.png")
+
+
+def contact_units(scale=3, cell=30):
+    """유닛 첫 프레임을 칸 30 논리px·배율 3(실제 화면 크기)으로 모아 본다. 행=병과, 열=왕."""
+    roles = ["melee", "ranged", "magic"]
+    sheets = {}
+    for suit in SUIT_ORDER:
+        for role in roles:
+            p = ASSETS / "units" / f"unit_{suit}_{role}_idle.png"
+            if p.exists():
+                sheets[(suit, role)] = Image.open(p).convert("RGBA")
+    if not sheets:
+        return None
+    c = cell * scale
+    img = Image.new("RGBA", (c * 4, c * 3), FELT + (255,))
+    for gx in range(4):  # 칸 격자
+        for y in range(img.height):
+            img.putpixel((gx * c, y), FELT_LIGHT + (255,))
+    for gy in range(3):
+        for x in range(img.width):
+            img.putpixel((x, gy * c), FELT_LIGHT + (255,))
+    for (suit, role), sh in sheets.items():
+        fw = sh.height  # 정사각 프레임
+        first = sh.crop((0, 0, fw, sh.height)).resize((fw * scale, sh.height * scale), Image.NEAREST)
+        gx, gy = SUIT_ORDER.index(suit), roles.index(role)
+        img.alpha_composite(first, (gx * c + (c - first.width) // 2, gy * c + (c - first.height) - scale))
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    out = PREVIEW / "_contact_units_x3.png"
+    img.save(out)
+    return out
+
+
+def verify(path, w, h, n):
+    """자체 검사: 시트 크기, 팔레트 밖 색 없음, 반투명 없음, 종류별 캔버스·여백 규격."""
+    kind = path.name.split("_")[0]
+    img = Image.open(path).convert("RGBA")
+    assert img.size == (w * n, h), f"{path.name}: 크기 {img.size} != {(w * n, h)}"
+    if kind in SIZE:
+        assert (w, h) in SIZE[kind], f"{path.name}: 프레임 {w}x{h}는 {kind} 규격 {SIZE[kind]}이 아님"
+    rgbs = set(PAL.values())
+    opaque = 0
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = img.getpixel((x, y))
+            assert a in (0, 255), f"{path.name}: ({x},{y}) 반투명 픽셀 (도트는 켜고 끄기만)"
+            if a:
+                opaque += 1
+                assert (r, g, b) in rgbs, f"{path.name}: ({x},{y}) 팔레트 밖 색 #{r:02X}{g:02X}{b:02X}"
+    assert opaque, f"{path.name}: 전부 투명"
+    m = MARGIN.get(kind)
+    warn = []
+    if m:
+        for i in range(n):
+            box = [(x, y) for y in range(h) for x in range(w)
+                   if img.getpixel((i * w + x, y))[3]]
+            assert min(x for x, _ in box) >= m and max(x for x, _ in box) <= w - 1 - m \
+                and min(y for _, y in box) >= m and max(y for _, y in box) <= h - 1 - m, \
+                f"{path.name}: {i + 1}번 프레임이 사방 {m}px 여백을 침범 (등급 테두리 자리)"
+            if max(y for _, y in box) != h - 1 - m:
+                warn.append(f"{path.name}: {i + 1}번 프레임 발밑이 y={h - 1 - m}에 닿지 않음 (피벗 어긋남 주의)")
+    return opaque, warn
+
+
+def main():
+    txts = sorted(PIXEL.glob("*.txt"))
+    if not txts:
+        print(f"입력 없음: {PIXEL}")
+        return 1
+    masks = suit_masks()
+    built, warns = [], []
+    for t in txts:
+        frames = parse(t)
+        if "_any_" in t.stem:
+            jobs = [(t.stem.replace("_any_", f"_{s}_"), apply_suit(frames, s, masks, t.stem))
+                    for s in SUIT_ORDER]
+        else:
+            jobs = [(t.stem, frames)]
+        for name, fr in jobs:
+            path, w, h, n = render(fr, name)
+            opaque, warn = verify(path, w, h, n)
+            warns += warn
+            built.append((path, w, h, n, opaque))
+            print(f"  {path.relative_to(ROOT)}  {w}x{h} x{n}프레임  칠한 픽셀 {opaque}")
+    c = contact_units()
+    print(f"\n{len(txts)}개 txt -> {len(built)}장 시트. 검사 통과 (크기·투명·팔레트·여백).")
+    if c:
+        print(f"검수 시트: {c.relative_to(ROOT)}")
+    for w in warns:
+        print(f"  [주의] {w}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
