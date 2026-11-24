@@ -286,6 +286,38 @@ def contact_ui(scale=3):
     return out
 
 
+def contact_a7(scale=3):
+    """A7 검수: 리본에 초상을 얹은 모습 + 초상 4명 + 터짐 빛 4프레임 (실제 화면 배율 3)."""
+    def load(folder, name):
+        p = ASSETS / folder / f"{name}.png"
+        return Image.open(p).convert("RGBA") if p.exists() else None
+
+    rib = load("ui", "ui_all_boss_ribbon")
+    faces = [(s, load("ui", f"ui_{s}_{n}_face")) for s, n in
+             [("spade", "goliath"), ("heart", "widukind"),
+              ("diamond", "vercingetorix"), ("club", "darius")]]
+    burst = load("fx", "fx_all_burst")
+    if not rib:
+        return None
+    img = Image.new("RGBA", (270 * scale, 158 * scale), FELT + (255,))
+
+    def put(im, x, y):
+        if im:
+            img.alpha_composite(im.resize((im.width * scale, im.height * scale), Image.NEAREST),
+                                (x * scale, y * scale))
+
+    put(rib, 35, 6)                       # 리본
+    put(faces[0][1], 41, 4)               # 초상이 리본 위아래로 2px 넘치게 (ui-spec.md 좌표)
+    for i, (_, f) in enumerate(faces):    # 초상 4명
+        put(f, 35 + i * 40, 44)
+    if burst:
+        for i in range(burst.width // 64):
+            put(burst.crop((i * 64, 0, (i + 1) * 64, 64)), 2 + i * 67, 86)
+    out = PREVIEW / "_contact_a7_x3.png"
+    img.save(out)
+    return out
+
+
 def derive_minis(win=(4, 4, 20, 20)):
     """대기 줄용 16x16 미니 아이콘 12장 — 유닛 대기 1프레임에서 얼굴·방패 부분만 잘라 낸다.
     (축소하지 않는다 — style-guide-v2 5-3). 유닛 격자를 고치면 자동으로 따라 바뀐다."""
@@ -382,7 +414,7 @@ def main():
     minis = derive_minis()
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트 + 파생 미니 아이콘 {len(minis)}장. "
           "검사 통과 (크기·투명·팔레트·여백).")
-    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui()):
+    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui(), contact_a7()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:
