@@ -1,18 +1,23 @@
 # 밸런스 회귀 테스트 (백로그 5번): 봇이 여러 판을 자동 플레이해 20/26/39 통과율·클리어율을 출력
 # 규칙·수치는 바꾸지 않는다 — 결과만 본다 (밸런스 조정은 총괄)
 #
-#   tools\balance_test.ps1                    # 기본 300판, 고정 시드 (약 1시간)
-#   tools\balance_test.ps1 -Games 30          # 빨리 보기 (약 6분)
+#   tools\balance_test.ps1                    # 기본 100판 (판당 약 11초 → 약 20분)
+#   tools\balance_test.ps1 -Games 300         # 더 정확하게 (약 1시간)
+#   tools\balance_test.ps1 -Games 20          # 빨리 확인 (약 4분)
 #   tools\balance_test.ps1 -Seed 12345        # 다른 난수로 비교
 #
 # 같은 -Games·-Seed 면 항상 같은 결과가 나온다 (회귀 비교용)
 param(
-	[int]$Games = 300,
+	[int]$Games = 100,
 	[int]$Seed = 20261124
 )
 
 . "$PSScriptRoot\godot.ps1"
-$log = & $GodotExe --headless --path $ProjectDir --script res://tools/balance_test.gd -- --games $Games --seed $Seed 2>&1 | Out-String
-Write-Output $log
-if ($LASTEXITCODE -ne 0 -or $log -match "SCRIPT ERROR" -or $log -notmatch "BALANCE TEST DONE") { exit 1 }
+# 긴 실행이라 화면에 바로 흘리면서 파일에도 남긴다 (중간 경과를 볼 수 있게)
+$LogFile = Join-Path $env:TEMP "poker-defense-balance.log"
+& $GodotExe --headless --path $ProjectDir --script res://tools/balance_test.gd -- --games $Games --seed $Seed 2>&1 |
+	Tee-Object -FilePath $LogFile
+Write-Output "로그: $LogFile"
+if (Select-String -Path $LogFile -Pattern "SCRIPT ERROR" -Quiet) { exit 1 }
+if (-not (Select-String -Path $LogFile -Pattern "BALANCE TEST DONE" -Quiet)) { exit 1 }
 exit 0

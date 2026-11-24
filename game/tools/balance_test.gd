@@ -1,8 +1,8 @@
 extends SceneTree
 ## 밸런스 회귀 테스트 (백로그 5번). 봇이 여러 판을 자동으로 플레이해 통과율을 출력한다.
 ## 규칙·수치는 건드리지 않는다 — 결과만 출력하고 밸런스 조정은 총괄이 한다.
-## 실행: tools\balance_test.ps1 [-Games 300] [-Seed 20261124]
-##   godot --headless --path game --script res://tools/balance_test.gd -- --games 300 --seed 20261124
+## 실행: tools\balance_test.ps1 [-Games 100] [-Seed 20261124]
+##   godot --headless --path game --script res://tools/balance_test.gd -- --games 100 --seed 20261124
 
 const B := preload("res://scripts/balance.gd")
 
@@ -18,7 +18,7 @@ const GOAL := "클리어 2~3% / 39통과 25~30% / (스트레이트 이상 0장) 
 
 
 func _initialize() -> void:
-	var games := 300
+	var games := 100  # 기본 100판 (판당 약 11초). 더 보려면 --games 300
 	var sd := 20261124
 	var argv := OS.get_cmdline_user_args()
 	for i in argv.size():
