@@ -22,10 +22,13 @@ python art/build_sprites.py
 
 ```
 # 주석 줄 (무시)
+# 외곽선 자동   <- 이 줄이 있으면 1px 외곽선(02 #1C1F28)을 자동으로 두른다
 ---            프레임 구분 (하이픈만 있는 줄)
 .              투명
 그 외 1글자    팔레트 색 1개 (아래 표)
 ```
+
+- **외곽선은 손으로 그리지 않는다.** `# 외곽선 자동`을 넣고 **속만 칠하면** 도구가 상하좌우 1px 외곽선을 두른다(대각선 없음 — `style-guide-v2` 4-3 3단계와 같은 방식). 외곽선이 1px 자라므로 **그림은 y·x 2~21 안에** 그린다(유닛 기준). 안쪽 경계선(selout)은 램프의 어두운 색으로 직접 칠한다.
 
 - 파일 이름이 그대로 PNG 이름이 된다 (`style-guide-v2` 7-1 규칙): `unit_heart_melee_idle.txt` → `game/assets/units/unit_heart_melee_idle.png`
 - 종류 앞부분으로 폴더가 정해진다: `unit→units` `enemy→enemies` `boss→bosses` `ui→ui` `card→cards` `fx→fx` `map`·`wall→map`

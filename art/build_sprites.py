@@ -30,6 +30,8 @@ TRANSPARENT = "."
 SUIT_RAMP = {"spade": "abd", "heart": "efg", "club": "hij", "diamond": "klm"}
 SUIT_ORDER = ["spade", "heart", "club", "diamond"]  # ui_all_suits_5x5.txt 프레임 순서
 MARK_INK = "9"  # 문양 기호 색 = 10 빛 (style-guide-v2 3-1)
+OUTLINE = "1"   # 02 외곽선
+OUTLINE_DIRECTIVE = "# 외곽선 자동"  # txt에 이 줄이 있으면 1px 외곽선을 자동으로 두른다
 
 FOLDER = {"unit": "units", "enemy": "enemies", "boss": "bosses",
           "ui": "ui", "card": "cards", "fx": "fx", "map": "map", "wall": "map"}
@@ -110,6 +112,24 @@ def apply_suit(frames, suit, masks, name):
                 grid[y][x] = MARK_INK if masks[suit][y - y0][x - x0] else "S"
         trans = {"R": dark, "S": base, "T": light}
         out.append(["".join(trans.get(c, c) for c in row) for row in grid])
+    return out
+
+
+def add_outline(frames):
+    """바깥 1px 외곽선을 두른다 (상하좌우 4방향, 대각선 없음 — style-guide-v2 4-3 3단계)."""
+    out = []
+    for f in frames:
+        h, w = len(f), len(f[0])
+        g = [list(r) for r in f]
+        for y in range(h):
+            for x in range(w):
+                if f[y][x] != TRANSPARENT:
+                    continue
+                if any(0 <= y + dy < h and 0 <= x + dx < w
+                       and f[y + dy][x + dx] not in (TRANSPARENT, OUTLINE)
+                       for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    g[y][x] = OUTLINE
+        out.append(["".join(r) for r in g])
     return out
 
 
@@ -212,6 +232,8 @@ def main():
     built, warns = [], []
     for t in txts:
         frames = parse(t)
+        if OUTLINE_DIRECTIVE in t.read_text(encoding="utf-8"):
+            frames = add_outline(frames)
         if "_any_" in t.stem:
             jobs = [(t.stem.replace("_any_", f"_{s}_"), apply_suit(frames, s, masks, t.stem))
                     for s in SUIT_ORDER]

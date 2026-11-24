@@ -15,7 +15,7 @@ fffff
 ---
 ..i..
 .iii.
-iiiii
+ii.ii
 ..i..
 .iii.
 ---
