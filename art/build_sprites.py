@@ -231,6 +231,20 @@ def contact_scale(scale=3, cell=30):
     return out
 
 
+def derive_minis(win=(4, 4, 20, 20)):
+    """대기 줄용 16x16 미니 아이콘 12장 — 유닛 대기 1프레임에서 얼굴·방패 부분만 잘라 낸다.
+    (축소하지 않는다 — style-guide-v2 5-3). 유닛 격자를 고치면 자동으로 따라 바뀐다."""
+    made = []
+    for p in sorted((ASSETS / "units").glob("unit_*_idle.png")):
+        sh = Image.open(p).convert("RGBA")
+        icon = sh.crop(win)
+        out = ASSETS / "ui" / (p.stem.replace("unit_", "ui_").replace("_idle", "_mini") + ".png")
+        icon.save(out)
+        save_preview(icon, icon.width, 1, out.stem)
+        made.append(out)
+    return made
+
+
 def contact_rank(scale=3, cell=30):
     """등급 받침 10개를 유닛 발밑에 깔아 한 줄로 비교 (실제 화면 배율 3). 피벗: 유닛 (12,22), 받침 (14,4)."""
     bp = ASSETS / "fx" / "fx_all_rank_base.png"
@@ -310,7 +324,9 @@ def main():
             warns += warn
             built.append((path, w, h, n, opaque))
             print(f"  {path.relative_to(ROOT)}  {w}x{h} x{n}프레임  칠한 픽셀 {opaque}")
-    print(f"\n{len(txts)}개 txt -> {len(built)}장 시트. 검사 통과 (크기·투명·팔레트·여백).")
+    minis = derive_minis()
+    print(f"\n{len(txts)}개 txt -> {len(built)}장 시트 + 파생 미니 아이콘 {len(minis)}장. "
+          "검사 통과 (크기·투명·팔레트·여백).")
     for c in (contact_units(), contact_scale(), contact_rank()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")

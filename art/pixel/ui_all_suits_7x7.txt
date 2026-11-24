@@ -1,0 +1,35 @@
+# ui_all_suits_7x7 — 카드용 문양 기호 7x7 x 4프레임 (순서: 스페이드·하트·클럽·다이아)
+# 결정 48: 카드 앞면처럼 문양을 단색으로 쓸 때용. 5x5(ui_all_suits_5x5)와 같은 모양 계열이어야 한다
+#   ♠ = 둥근 윗몸 + 아래가 갈라진 발, ♥ = 위가 파인 두 봉우리, ♣ = 윗덩이 + 가운데 틈 + 기둥·받침, ♦ = 위아래로 뾰족한 마름모
+# 색은 문양 기본색 (b 스페이드, f 하트, i 클럽, l 다이아)
+...b...
+..bbb..
+.bbbbb.
+bbbbbbb
+bbbbbbb
+.bb.bb.
+..b.b..
+---
+.ff.ff.
+fffffff
+fffffff
+fffffff
+.fffff.
+..fff..
+...f...
+---
+...i...
+..iii..
+.iiiii.
+iii.iii
+...i...
+...i...
+..iii..
+---
+...l...
+..lll..
+.lllll.
+lllllll
+.lllll.
+..lll..
+...l...

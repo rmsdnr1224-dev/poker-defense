@@ -1,0 +1,18 @@
+# ui_all_btn_normal — 버튼 9-slice 16x16, 보통. 고정 모서리 4px / 늘어나는 가운데 8x8
+# 나무 테두리 + 금 1px 선 (docs/art/ui-spec.md 수치표)
+uuuuuuuuuuuuuuuu
+uvvvvvvvvvvvvvvu
+uvllllllllllllvu
+uvlwwwwwwwwwwlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvlvvvvvvvvvvlvu
+uvllllllllllllvu
+uvvvvvvvvvvvvvvu
+uuuuuuuuuuuuuuuu
