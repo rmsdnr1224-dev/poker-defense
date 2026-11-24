@@ -231,6 +231,32 @@ def contact_scale(scale=3, cell=30):
     return out
 
 
+def contact_rank(scale=3, cell=30):
+    """등급 받침 10개를 유닛 발밑에 깔아 한 줄로 비교 (실제 화면 배율 3). 피벗: 유닛 (12,22), 받침 (14,4)."""
+    bp = ASSETS / "fx" / "fx_all_rank_base.png"
+    up = ASSETS / "units" / "unit_heart_melee_idle.png"
+    if not (bp.exists() and up.exists()):
+        return None
+    base, unit = Image.open(bp).convert("RGBA"), Image.open(up).convert("RGBA")
+    bw = 28
+    n = base.width // bw
+    img = Image.new("RGBA", (cell * n * scale, cell * scale), FELT + (255,))
+    for gx in range(0, img.width, cell * scale):
+        for y in range(img.height):
+            img.putpixel((gx, y), FELT_LIGHT + (255,))
+    u0 = unit.crop((0, 0, unit.height, unit.height))
+    for i in range(n):
+        cx, baseline = i * cell + cell // 2, 27
+        b = base.crop((i * bw, 0, (i + 1) * bw, base.height))
+        img.alpha_composite(b.resize((bw * scale, base.height * scale), Image.NEAREST),
+                            ((cx - 14) * scale, (baseline - 4) * scale))
+        img.alpha_composite(u0.resize((u0.width * scale, u0.height * scale), Image.NEAREST),
+                            ((cx - 12) * scale, (baseline - 22) * scale))
+    out = PREVIEW / "_contact_rank_x3.png"
+    img.save(out)
+    return out
+
+
 def verify(path, w, h, n):
     """자체 검사: 시트 크기, 팔레트 밖 색 없음, 반투명 없음, 종류별 캔버스·여백 규격."""
     kind = path.name.split("_")[0]
@@ -285,7 +311,7 @@ def main():
             built.append((path, w, h, n, opaque))
             print(f"  {path.relative_to(ROOT)}  {w}x{h} x{n}프레임  칠한 픽셀 {opaque}")
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트. 검사 통과 (크기·투명·팔레트·여백).")
-    for c in (contact_units(), contact_scale()):
+    for c in (contact_units(), contact_scale(), contact_rank()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:

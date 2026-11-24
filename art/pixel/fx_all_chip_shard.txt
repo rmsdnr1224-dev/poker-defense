@@ -1,0 +1,16 @@
+# fx_all_chip_shard — 칩 파편 3x3, 문양 4색 4프레임 (코드가 튀김)
+bbb
+b7b
+bbb
+---
+fff
+f7f
+fff
+---
+iii
+i7i
+iii
+---
+lll
+l7l
+lll

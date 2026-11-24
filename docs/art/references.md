@@ -16,6 +16,9 @@
 | A3 일반 적·숙적 색·외곽선 | **Guacamelee**(Drinkbox Studios) | 난전에서 적이 묻히지 않게 **또렷한 외곽선과 색**을 준다 | 일반 적은 회색 `#8D99AE` 단색 + 자동 외곽선(플레이어 유닛의 문양 4색과 섞이지 않음), 숙적은 **문양 어둠 톤**(채도 낮춤·결정 7) + 금속 장식 | 위와 같음 |
 | A3 일반 적 걷기 2프레임 | 픽셀 워크사이클 기법 글 (itch.io) | 한 발을 **1px 들고** 다른 발은 디딘 상태로 두 프레임을 번갈아 쓴다 | 16×16 적의 2프레임 = 왼발만 1px 들기(발 위치·피벗은 고정) | [itch.io 블로그](https://itch.io/blog/526535/pixel-art-walk-cycle-animation) |
 
+| A4 바닥 타일 30×30 변형 3종 | 타일 반복 깨기에 대한 픽셀아트 가이드·개발자 토론 (Slynyrd 'Top Down Tiles', gamedev.net) | 같은 바닥을 **조금씩 다르게 3장** 만들어 **무작위로 섞어** 깐다. 눈에 띄는 덩어리를 서로 붙이지 않는다. **실제 보는 크기로 축소해** 반복이 보이는지 확인한다 | 펠트 27·28·29로 점 무늬만 다른 변형 3장(`map_all_floor` 3프레임). 덩어리 없이 1~3px 점만 흩뿌림. 검수는 ×8이 아니라 실제 배율 ×3 시트로 | [slynyrd.com](https://www.slynyrd.com/blog/2019/8/27/pixelblog-20-top-down-tiles), [gamedev.net](https://gamedev.net/forums/topic/652513-side-scroller-level-textures/5125523/) |
+| A4 근접 베기 이펙트 16×16 | 'Slash Shape Fundamentals' 튜토리얼 (jasontomlee) | 큰 호는 **베기의 절정 순간**이라 1~2프레임만 존재한다. 호의 곡률은 **팔이 휘두른 궤적**을 따른다. 예비동작 프레임이 무게를 준다 | 4프레임 중 1프레임만 가는 호(예비), 2~3프레임이 굵은 호(절정), 4프레임은 흐려지며 사라짐. 호의 방향은 유닛 공격 2프레임의 칼 궤적(오른쪽 아래)과 같은 쪽 | [itch.io 개발 글](https://jasontomlee.itch.io/slashfx/devlog/629732/tutorial-2-slash-shape-fundamentals) |
+
 ## 확인 못 함 / 다음에 찾아볼 것
 - **카드 4색 덱의 실제 사례**(Balatro, 온라인 포커의 4색 덱 등): A5 카드 작업 때 찾아본다. 지금 문양 4색(결정 9)은 자체 결정이고 실제 게임 레퍼런스로 검증하지 않았다.
 - **타워디펜스 유닛의 등급·강화 표시**(Plants vs. Zombies의 고깔·양동이처럼 크기 대신 **덧붙이는 물건**으로 표시): A4 등급 받침 작업 때 찾아본다.
