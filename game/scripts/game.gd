@@ -44,6 +44,7 @@ var wave_t := 0.0
 var acc := 0.0
 var pulse := false
 var clock := 0.0
+var autosave := true  # 봇 테스트(tools/balance_test.gd)는 파일 쓰기를 끈다
 
 # ---------- 카메라 / 터치 ----------
 var zoom_i: int = B.ZOOM_DEFAULT
@@ -92,7 +93,10 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	_build_ui()
 	_clamp_cam()
-	new_game()
+	var run: Dictionary = SaveData.data.run if Game.resume_run and SaveData.has_run() else {}
+	Game.resume_run = false
+	if run.is_empty() or not _resume(run):
+		new_game()
 
 
 # ================= 판 진행 =================
@@ -135,6 +139,58 @@ func start_prep() -> void:
 	render()
 	for i in B.HAND_SIZE:
 		_pop(card_boxes[i])
+	_autosave()
+
+
+# ================= 중간 저장 / 이어하기 (백로그 6번) =================
+## 정비 시간 시작 시점만 저장한다 (웨이브 중 상태는 저장하지 않음 → 적·이펙트를 담을 필요가 없음)
+
+func _autosave() -> void:
+	if not autosave:
+		return
+	SaveData.save_run({"round": round_no, "chips": chips, "wall": wall, "lv": lv, "grid": grid,
+		"deck": deck, "hand": hand, "card_st": card_st, "pending": pending, "summoned": summoned})
+
+
+static func _card_of(d) -> Dictionary:
+	return {"v": int(d.v), "s": str(d.s)}  # JSON 은 숫자를 실수로 읽어 와서 다시 정수로
+
+
+static func _unit_of(d, with_cd: bool) -> Dictionary:
+	var u := {"suit": str(d.suit), "rank": int(d.rank), "role": str(d.role)}
+	if with_cd:
+		u["cd"] = 0.0
+	return u
+
+
+## 저장이 깨졌거나 버전이 다르면 false → 새 판으로 시작 (튕기지 않게)
+func _resume(run: Dictionary) -> bool:
+	for k in ["round", "chips", "wall", "lv", "grid", "deck", "hand", "card_st", "pending", "summoned"]:
+		if not run.has(k):
+			return false
+	if not (run.grid is Array and run.grid.size() == B.ROWS and run.hand is Array and run.hand.size() == B.HAND_SIZE):
+		return false
+	new_game()  # 기본값·UI 를 먼저 맞추고 저장값으로 덮어쓴다
+	round_no = int(run.round)
+	chips = int(run.chips)
+	wall = float(run.wall)
+	for r in B.ROLES:
+		lv[r] = int(run.lv.get(r, 0))
+	for y in B.ROWS:
+		for x in B.COLS:
+			var cell = run.grid[y][x] if run.grid[y].size() == B.COLS else null
+			grid[y][x] = _unit_of(cell, true) if cell else null
+	deck = run.deck.map(func(c): return _card_of(c))
+	hand = run.hand.map(func(c): return _card_of(c))
+	card_st = run.card_st.map(func(s): return str(s))
+	pending = run.pending.map(func(u): return _unit_of(u, false))
+	summoned = bool(run.summoned)
+	sel_p = 0 if pending else -1
+	card_open = not summoned
+	timer = B.PREP
+	render()
+	show_toast("R%d 이어하기" % round_no, 0)
+	return true
 
 
 ## 카드마다 '교체' 또는 '확정' 중 하나만, 한 번 누르면 되돌릴 수 없음
@@ -426,6 +482,8 @@ func _wave_step(dt: float) -> void:
 
 func game_over(win: bool) -> void:
 	phase = "over"
+	if autosave:
+		SaveData.clear_run()  # 판이 끝나면 이어하기 저장 삭제
 	over_lbl.text = "52라운드 클리어!" if win else "칩벽이 무너졌어요"
 	over_sub.text = "" if win else "도달: %d라운드" % round_no
 	over.show()

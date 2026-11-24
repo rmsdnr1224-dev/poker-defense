@@ -33,6 +33,7 @@ func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	var g = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
+	g.autosave = false  # 봇 300판 × 라운드마다 저장 파일을 쓰지 않게 (이어하기 저장도 건드리지 않음)
 	var runs := []
 	for n in games:
 		runs.append(_play(g))

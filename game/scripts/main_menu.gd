@@ -44,8 +44,13 @@ func _ready() -> void:
 	sub.custom_minimum_size.y = 24 + 60
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	col.add_child(sub)
-	for spec in [["시작", Game.play, UI.GREEN, Color("110022")], ["설정", _open_setting, UI.BTN, Color.WHITE],
-			["종료", _quit, UI.BTN, Color.WHITE]]:
+	var menu := [["시작", Game.play, UI.GREEN, Color("110022")]]
+	if SaveData.has_run():  # 이어하기: 저장된 판이 있을 때만 (백로그 6번)
+		menu.append(["이어하기 (R%d)" % int(SaveData.data.run.get("round", 1)),
+			func(): Game.play(true), UI.GOLD, Color("222222")])
+	menu.append(["설정", _open_setting, UI.BTN, Color.WHITE])
+	menu.append(["종료", _quit, UI.BTN, Color.WHITE])
+	for spec in menu:
 		var b := UI.button(spec[0], spec[1], spec[2], spec[3], Vector2(380, 96), 36, 20)
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		col.add_child(b)

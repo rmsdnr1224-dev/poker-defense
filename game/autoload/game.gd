@@ -9,9 +9,13 @@ func _ready() -> void:
 	ThemeDB.fallback_font = font
 
 
+var resume_run := false  # true 로 들어가면 게임 화면이 저장된 판을 이어서 시작
+
+
 func goto_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-func play() -> void:
+func play(resume := false) -> void:
+	resume_run = resume
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
