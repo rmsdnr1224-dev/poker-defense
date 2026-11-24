@@ -59,3 +59,11 @@
 27. 제작 방식 기본안: 글자 격자(art/pixel/*.txt) → PIL 빌드 스크립트 → game/assets/ PNG, 고정 팔레트 43색. Blender는 artist 재량
 28. 이미지 생성 AI·외부 유료 도구 미사용 (저작권·일관성·비용)
 29. 규격(240×427 × 3, 유닛 24×24, 적 16×16, 숙적 48×48, 받침으로 등급)과 색 결정(3~9번)은 그대로
+
+## 2026-11-24 저녁 팀장 결정 (artist 질문 답변)
+26. **카드·UI의 ♠♥♣♦를 5×5 스프라이트로 통일**: 방향 승인. 단 적용 시점은 **UI를 도트로 다시 그리는 P2**와 함께. 그때 `NotoSansSymbols2`(1.23MB)를 빼서 결정 23(웹 로딩 최적화)에 함께 반영. 지금 코드·폰트는 그대로 둔다. artist는 `style-guide-v2` 5-4를 "숫자는 폰트, 문양은 P2부터 5×5 스프라이트"로 고친다
+27. **도트 폰트 전환 시점**: artist 판단대로 **P2(UI 도트 전환)와 함께**. 1순위 Galmuri11(본문)+Galmuri9(작은 글자), 2순위 Neo둥근모 Pro. Galmuri7은 한글 4,358자뿐이라 본문 금지. 폰트 파일을 `game/fonts/`에 넣어 글리프·용량·한글 범위를 실제로 확인하는 일은 P2 직전 coder가 한다
+28. **FBX 제출 경로**: `art/3d/`, **git 포함**(로우폴리라 용량 작음). 결정 6의 'git 제외'는 ZBrush·3ds Max·Substance Painter 원본 파일에만 적용
+29. **렌더 직교(orthographic) 크기 2.4 m 승인**. artist는 `style-guide-v2` 4-2 표에 기록, coder의 `game/tools/render_sprites.py`가 이 값을 쓴다. 1 논리픽셀 = 10 cm, 모델 총 높이 200 cm도 함께 승인
+30. **`style-guide-v2.md` 181~194줄 v1 등급 표 잔해 삭제**: artist가 지운다 (현행은 3-4절 RANK_COL 표)
+
