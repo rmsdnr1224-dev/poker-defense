@@ -22,7 +22,7 @@ fffffff
 ..iii..
 .iiiii.
 iii.iii
-...i...
+.iiiii.
 ...i...
 ..iii..
 ---

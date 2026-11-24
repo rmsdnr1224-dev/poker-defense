@@ -231,6 +231,61 @@ def contact_scale(scale=3, cell=30):
     return out
 
 
+def nine_slice(img, w, h, m):
+    """9-slice를 실제 쓰는 크기로 늘려 본다 (모서리 m px 고정, 가운데만 늘어남). 검수 전용."""
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sw, sh = img.size
+    for (sx0, sx1, dx0, dx1) in ((0, m, 0, m), (m, sw - m, m, w - m), (sw - m, sw, w - m, w)):
+        for (sy0, sy1, dy0, dy1) in ((0, m, 0, m), (m, sh - m, m, h - m), (sh - m, sh, h - m, h)):
+            part = img.crop((sx0, sy0, sx1, sy1))
+            if dx1 > dx0 and dy1 > dy0:
+                out.paste(part.resize((dx1 - dx0, dy1 - dy0), Image.NEAREST), (dx0, dy0))
+    return out
+
+
+def contact_ui(scale=3):
+    """A5 UI를 실제 화면 배율 3으로 한 장에 모은다. 9-slice는 실제 쓰는 크기로 늘려서 보여 준다."""
+    def load(folder, name):
+        p = ASSETS / folder / f"{name}.png"
+        return Image.open(p).convert("RGBA") if p.exists() else None
+
+    img = Image.new("RGBA", (300 * scale, 156 * scale), FELT + (255,))
+
+    def put(im, x, y):
+        if im:
+            img.alpha_composite(im.resize((im.width * scale, im.height * scale), Image.NEAREST),
+                                (x * scale, y * scale))
+
+    def strip(sheet, fw, x, y, gap=3):
+        if not sheet:
+            return x
+        for i in range(sheet.width // fw):
+            put(sheet.crop((i * fw, 0, (i + 1) * fw, sheet.height)), x, y)
+            x += fw + gap
+        return x + 6
+
+    put(load("cards", "card_all_front"), 4, 4)
+    put(load("cards", "card_all_back"), 50, 4)
+    put(load("ui", "ui_all_logo_frame"), 96, 4)
+    for i, nm in enumerate(["normal", "go", "danger", "press"]):          # 버튼: 64x20으로 늘림
+        b = load("ui", f"ui_all_btn_{nm}")
+        if b:
+            put(nine_slice(b, 64, 20, 4), 4 + i * 68, 64)
+    for i, nm in enumerate(["card", "confirm", "sell"]):                   # 패널: 60x40으로 늘림
+        p = load("ui", f"ui_all_panel_{nm}")
+        if p:
+            put(nine_slice(p, 60, 40, 6), 4 + i * 66, 90)
+    strip(load("ui", "ui_all_suits_7x7"), 7, 206, 96, 4)                   # ♠♥♣♦ 7x7 (모양 비교)
+    strip(load("ui", "ui_all_suits_5x5"), 5, 206, 112, 6)                  # 같은 줄 아래 5x5
+    x = strip(load("ui", "ui_all_hud"), 12, 4, 136)
+    x = strip(load("ui", "ui_all_role12"), 12, x, 136)
+    x = strip(load("ui", "ui_all_role8"), 8, x, 140)
+    strip(load("ui", "ui_all_medal"), 12, x, 136)
+    out = PREVIEW / "_contact_ui_x3.png"
+    img.save(out)
+    return out
+
+
 def derive_minis(win=(4, 4, 20, 20)):
     """대기 줄용 16x16 미니 아이콘 12장 — 유닛 대기 1프레임에서 얼굴·방패 부분만 잘라 낸다.
     (축소하지 않는다 — style-guide-v2 5-3). 유닛 격자를 고치면 자동으로 따라 바뀐다."""
@@ -327,7 +382,7 @@ def main():
     minis = derive_minis()
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트 + 파생 미니 아이콘 {len(minis)}장. "
           "검사 통과 (크기·투명·팔레트·여백).")
-    for c in (contact_units(), contact_scale(), contact_rank()):
+    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:
