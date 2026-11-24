@@ -11,10 +11,13 @@ const FIELD_Y := HUD_H
 const PANEL_Y := FIELD_Y + VIEW.y  # 1071
 const PANEL_H := 210.0  # 논리 70 (맨 아래 1px 잘림)
 const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
-const UNIT_R := 24.0  # 유닛 원 반지름 (모든 등급 같음)
+const S := 3.0  # 월드 px ÷ 논리 px. 에셋은 1배 원본이고 정수 배율(×3)로만 키운다 (결정 12)
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
 const MOUSE_ID := -100
 const NONE := Vector2i(-1, -1)
+## 에셋 폴더 규칙 (art/build_sprites.py 와 같은 규칙, docs/art/pixel-symbols.md 2장)
+const TEX_DIR := {"unit": "units", "enemy": "enemies", "boss": "bosses", "fx": "fx", "map": "map",
+	"wall": "map", "ui": "ui", "card": "cards"}
 
 # ---------- 상태 ----------
 var round_no := 1
@@ -45,6 +48,7 @@ var acc := 0.0
 var pulse := false
 var clock := 0.0
 var autosave := true  # 봇 테스트(tools/balance_test.gd)는 파일 쓰기를 끈다
+var _tex_cache := {}
 
 # ---------- 카메라 / 터치 ----------
 var zoom_i: int = B.ZOOM_DEFAULT
@@ -158,8 +162,9 @@ static func _card_of(d) -> Dictionary:
 
 static func _unit_of(d, with_cd: bool) -> Dictionary:
 	var u := {"suit": str(d.suit), "rank": int(d.rank), "role": str(d.role)}
-	if with_cd:
+	if with_cd:  # 배치된 유닛만 쿨타임·타격 표시 시간을 가진다
 		u["cd"] = 0.0
+		u["atk_t"] = 0.0
 	return u
 
 
@@ -266,6 +271,9 @@ func start_wave() -> void:
 		var cell = _best_cell(u.role)
 		if cell != null:
 			grid[cell.y][cell.x] = _placed(u)
+			if u.rank >= B.EDGE_FROM:  # 스트레이트 이상: 유닛 중심에 족보 터짐 빛 1회 (ui-spec 5장)
+				_fx("burst", Vector2.ZERO, Vector2(col_x(cell.x), row_y(cell.y) - 24),
+					B.SPARKLE_COL, B.FX_BURST[0] * B.FX_BURST[1])
 		else:
 			chips += B.SELL[u.rank]
 			sold += 1
@@ -282,7 +290,12 @@ func start_wave() -> void:
 
 
 func _placed(u: Dictionary) -> Dictionary:
-	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0}
+	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0, "atk_t": 0.0}
+
+
+## 이펙트 하나 추가 (kind = slash / arrow / ring / shard / burst)
+func _fx(kind: String, a: Vector2, b: Vector2, col: Color, dur: float) -> void:
+	fx.append({"kind": kind, "a": a, "b": b, "c": col, "t": dur, "dur": dur})
 
 
 # ================= 웨이브: 매초 1마리 =================
@@ -304,7 +317,7 @@ func _build_wave() -> void:
 func _spawn(q: Dictionary) -> void:
 	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
 	enemies.append({"x": B.PATH_L + 40 + randf() * (B.PATH_R - B.PATH_L - 80), "y": B.SPAWN_Y, "hp": hp, "max": hp,
-		"boss": q.boss, "suit": q.suit, "hit": 0.0,
+		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0,
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
 
@@ -426,6 +439,11 @@ func _wave_step(dt: float) -> void:
 			e.y -= e.spd * dt
 		else:
 			wall -= e.atk * dt
+			e.shard -= dt  # 벽 피격 칩 파편 (난수를 쓰지 않아 봇 테스트 결과가 달라지지 않는다)
+			if e.shard <= 0.0:
+				e.shard = B.SHARD_EVERY
+				_fx("shard", Vector2.ZERO, Vector2(e.x, B.WALL_Y + 8), Color.WHITE,
+					B.FX_SHARD[0] * B.FX_SHARD[1])
 		e.hit -= dt
 	for y in B.ROWS:
 		for x in B.COLS:
@@ -433,6 +451,7 @@ func _wave_step(dt: float) -> void:
 			if u == null:
 				continue
 			u.cd -= dt
+			u.atk_t -= dt  # 타격 프레임을 보여 주는 시간 (그림만, 피해 계산과 무관)
 			if u.cd > 0:
 				continue
 			var st := unit_stat(u)
@@ -450,12 +469,16 @@ func _wave_step(dt: float) -> void:
 					if e.hp > 0 and bp.distance_to(Vector2(e.x, e.y)) <= st.aoe:
 						e.hp -= st.dmg * mult(u, e.suit)
 						e.hit = 0.1
-				fx.append({"a": up, "b": bp, "c": B.ROLE_COL["마법"], "t": 0.18, "r": st.aoe})
+				_fx("ring", up, bp, B.ROLE_COL["마법"], B.FX_RING[0] * B.FX_RING[1])
 			else:
 				best.hp -= st.dmg * mult(u, best.suit)
 				best.hit = 0.1
-				fx.append({"a": up, "b": bp, "c": B.ROLE_COL[u.role], "t": 0.12, "r": 0.0})
+				if u.role == "근접":
+					_fx("slash", up, bp, B.ROLE_COL[u.role], B.FX_SLASH[0] * B.FX_SLASH[1])
+				else:
+					_fx("arrow", up, bp, B.ROLE_COL[u.role], B.FX_ARROW_SEC)
 			u.cd = st.iv
+			u.atk_t = B.ATK_MS
 	var alive := []
 	for e in enemies:
 		if e.hp > 0:
@@ -622,26 +645,60 @@ func _cell_rect(x: int, y: int) -> Rect2:
 	return Rect2(col_x(x) - B.CELL / 2 + 3, row_y(y) - B.CELL / 2 + 3, B.CELL - 6, B.CELL - 6)
 
 
+## 에셋 1배 원본을 폴더 규칙(style-guide-v2 7-1)으로 찾아 캐시한다
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var folder: String = TEX_DIR.get(name.split("_")[0], "ui")
+		_tex_cache[name] = load("res://assets/%s/%s.png" % [folder, name])
+	return _tex_cache[name]
+
+
+## 가로 한 줄 시트의 한 프레임을 논리 좌표에 그린다. pos·크기는 모두 논리 px (화면에는 ×3 × 줌)
+func _spr(name: String, pos: Vector2, fw: int, fh: int, frame := 0, mod := Color.WHITE) -> void:
+	var t := _tex(name)
+	if t == null:
+		return
+	# 논리 픽셀 격자에 맞춰 놓는다 — 모든 줌 단계가 정수 배율이라 도트 크기가 고르게 유지된다
+	field.draw_texture_rect_region(t, Rect2(pos.round() * S, Vector2(fw, fh) * S),
+		Rect2(frame * fw, 0, fw, fh), mod)
+
+
+## 가운데 기준으로 그린다 (이펙트·적). 논리 격자에 맞춰 반올림해 도트가 흔들리지 않게
+func _spr_mid(name: String, mid: Vector2, fw: int, fh: int, frame := 0, mod := Color.WHITE) -> void:
+	_spr(name, (mid / S).round() - (Vector2(fw, fh) / 2.0).floor(), fw, fh, frame, mod)
+
+
+func _anim(sec: float, spec: Array) -> int:  # [프레임 수, 프레임당 초] → 반복 프레임 번호
+	return int(sec / spec[1]) % int(spec[0])
+
+
+## 유닛 스프라이트: 공격 간격(cd)을 보고 타격 프레임이 피해 시점에 오게 맞춘다 (결정 42)
+func _unit_sheet(u: Dictionary) -> Array:
+	if u.atk_t > 0.0:
+		return ["attack", 1]  # 타격 = 2번째 프레임, 피해가 들어간 순간부터 ATK_MS 동안
+	if u.cd > 0.0 and u.cd <= B.ATK_MS:
+		return ["attack", 0]  # 준비 자세 (다음 타격 240ms 전)
+	return ["idle", int(clock / B.IDLE_MS) % 2]
+
+
 func _draw_field() -> void:
 	var f := field
 	f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color("0f131c"))
 	f.draw_set_transform((_off() - cam * cam_s).round(), 0, Vector2(cam_s, cam_s))
-	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WORLD_H), Color("1a2030"))
-	f.draw_rect(Rect2(B.PATH_L, 0, B.PATH_R - B.PATH_L, B.WORLD_H), Color("3b3226"))  # 길
-	for y in B.ROWS:
-		for x in B.COLS:
-			f.draw_rect(_cell_rect(x, y), Color("2a3550"), false, 2)
-	f.draw_rect(Rect2(B.PATH_L, B.WORLD_H - 60, B.PATH_R - B.PATH_L, 60), Color(0.937, 0.278, 0.435, 0.25))  # 적 출현 지점
-	# 칩벽
-	f.draw_rect(Rect2(0, 0, B.WORLD_W, B.WALL_Y), Color("3a2c1a"))
+	# 바닥 타일 30×30 (칸과 같은 크기, 3변형을 칸마다 고정 배정) + 길 타일 60×30 세로 반복
+	for r in 17:  # TOP(60) 부터 아래 여백까지 = 16줄 + 적 출현 띠 1줄
+		var wy: float = B.TOP + r * B.CELL
+		for c in B.COLS:
+			var wx := col_x(c) - B.CELL / 2
+			_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
+		_spr("map_all_road", Vector2(B.PATH_L, wy) / S, 60, 30)
+	# 칩벽: 체력 구간 4단계 (1=100~76 / 2=75~51 / 3=50~26 / 4=25~1)
 	var w := wall / B.WALL_HP
-	for i in 18:
-		if i / 18.0 >= w:
-			break
-		var c := Vector2(20 + i * 40, 28)
-		f.draw_circle(c, 17, B.SUIT_COL[B.SUITS[i % 4]])
-		for k in 7:  # 점선 테두리
-			f.draw_arc(c, 11, k * TAU / 7, k * TAU / 7 + TAU / 14, 4, Color.WHITE, 3)
+	var stage: int = 1 if w > 0.75 else 2 if w > 0.5 else 3 if w > 0.25 else 4
+	if wall > 0.0:
+		_spr("wall_all_chips_%d" % stage, Vector2.ZERO, 240, 20)
+	# 적 출현 지점 표시 (코드 표시, 에셋 없음)
+	f.draw_rect(Rect2(B.PATH_L, B.WORLD_H - 60, B.PATH_R - B.PATH_L, 60), Color(0.937, 0.278, 0.435, 0.2))
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	if su:
 		f.draw_arc(Vector2(col_x(sel_u.x), row_y(sel_u.y)), unit_stat(su).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
@@ -649,42 +706,45 @@ func _draw_field() -> void:
 		for y in B.ROWS:
 			for x in B.COLS:
 				if grid[y][x] == null:
-					f.draw_rect(_cell_rect(x, y), Color(1, 1, 1, 0.06))
+					f.draw_rect(_cell_rect(x, y), Color(1, 1, 1, 0.08))
 	for y in B.ROWS:
 		for x in B.COLS:
 			var u = grid[y][x]
 			if u == null:
 				continue
-			var c := Vector2(col_x(x), row_y(y) - 8)
-			_draw_plate(u, Rect2(col_x(x) - 42, row_y(y) + 19, 84, 24))  # 논리 28×8 × 3
-			f.draw_circle(c, UNIT_R, B.SUIT_COL[u.suit])
-			if sel_u == Vector2i(x, y):
-				f.draw_arc(c, UNIT_R, 0, TAU, 48, Color.WHITE, 4)
-			f.draw_arc(c, UNIT_R + 3, 0, TAU, 48, B.ROLE_COL[u.role], 4)
+			# 칸 30 안에 유닛 24 (사방 3 여유), 발밑 피벗 (12, 22) → 받침 28×8 을 같은 점에 (1-3 표)
+			var o := Vector2(col_x(x) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
+			_spr("fx_all_rank_base", o + Vector2(1, 21), 28, 8, u.rank)
+			var sheet := _unit_sheet(u)
+			var name := "unit_%s_%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], sheet[0]]
+			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
 			var edge := _edge_col(u.rank)
-			if edge.a > 0:  # 등급 테두리
-				f.draw_arc(c, UNIT_R + 7, 0, TAU, 48, edge, 2)
-			_text(c, u.suit + u.role[0], 20, UI.ink(B.SUIT_COL[u.suit]))
+			if edge.a > 0:  # 등급 테두리 — 논리 1px (셰이더 실루엣 테두리는 백로그 15번)
+				f.draw_rect(Rect2((o + Vector2(2, 2)) * S, Vector2(26, 26) * S), edge, false, S)
+			if sel_u == Vector2i(x, y):
+				f.draw_rect(Rect2((o + Vector2(1, 1)) * S, Vector2(28, 28) * S), Color.WHITE, false, S)
 			var period: float = B.SPARKLE_SEC[u.rank]
-			if period > 0 and fmod(clock + (x + y) * 0.37, period) < B.SPARKLE_SHOW:  # 반짝임 (칸마다 시점 어긋나게)
-				var sp := c + Vector2(UNIT_R * 0.7, -UNIT_R * 0.7)
-				f.draw_line(sp - Vector2(7, 0), sp + Vector2(7, 0), B.SPARKLE_COL, 2)
-				f.draw_line(sp - Vector2(0, 7), sp + Vector2(0, 7), B.SPARKLE_COL, 2)
-	for e in fx:
-		f.draw_line(e.a, e.b, e.c, 3)
-		if e.r:
-			f.draw_circle(e.b, e.r, Color(0.616, 0.306, 0.867, 0.25))
+			var ph := fmod(clock + (x + y) * 0.37, period) if period > 0 else -1.0
+			if ph >= 0.0 and ph < B.SPARKLE_SHOW:  # 반짝임 5×5 (칸마다 시점 어긋나게)
+				_spr("fx_all_sparkle", o + Vector2(17, 4), 5, 5, _anim(ph, B.FX_SPARKLE))
 	for e in enemies:
-		var s := 60.0 if e.boss else 24.0
-		var col: Color = B.SUIT_COL[e.suit] if e.boss else Color("8d99ae")
-		if e.hit > 0:  # 피격 표시
-			col = col.lerp(Color.WHITE, 0.6)
-		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2, s, s), col)
+		var sz := 48 if e.boss else 16
+		var mod := Color(1.8, 1.8, 1.8) if e.hit > 0 else Color.WHITE  # 피격 번쩍
+		var mid := Vector2(e.x, e.y)
 		if e.boss:
-			_text(Vector2(e.x, e.y), e.suit, 34, UI.ink(col))
-			_text(Vector2(e.x, e.y + 44), B.RIVAL[e.suit], 18, Color.WHITE)
-		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s, 5), Color.BLACK)
-		f.draw_rect(Rect2(e.x - s / 2, e.y - s / 2 - 9, s * maxf(0, e.hp / e.max), 5), UI.GREEN)
+			var hit: bool = e.y <= B.WALL_Y + 14
+			_spr_mid("boss_%s_%s_%s" % [B.SUIT_EN[e.suit], B.BOSS_EN[e.suit], "attack" if hit else "walk"],
+				mid, sz, sz, _anim(clock, [2, B.BOSS_ATK_MS if hit else B.WALK_MS]), mod)
+			_text(Vector2(e.x, e.y + sz * S / 2 + 14), B.RIVAL[e.suit], 18, Color.WHITE, 4)
+		else:
+			_spr_mid("enemy_all_soldier_walk", mid, sz, sz, _anim(clock + e.x * 0.01, [2, B.WALK_MS]), mod)
+		# 체력 막대도 논리 픽셀 격자에 맞춘다 (폭은 그림이 실제로 차지하는 만큼 = 캔버스의 0.7)
+		var bw := roundf(sz * 0.7) * S
+		var bx := roundf(e.x / S) * S - bw / 2
+		var by := (roundf(e.y / S) - sz / 2.0 - 3) * S
+		f.draw_rect(Rect2(bx, by, bw, 2 * S), Color.BLACK)
+		f.draw_rect(Rect2(bx, by, floorf(bw * maxf(0, e.hp / e.max) / S) * S, 2 * S), UI.GREEN)
+	_draw_fx()
 	f.draw_set_transform(Vector2.ZERO)
 	if flash > 0:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(UI.GOLD, flash * 0.25))
@@ -697,17 +757,24 @@ func _draw_field() -> void:
 		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE)
 
 
-## 발밑 받침: 등급 색 단색 타원 + 1px 외곽선, 등급 글자
-func _draw_plate(u: Dictionary, r: Rect2) -> void:
-	var pts := PackedVector2Array()
-	for k in 24:
-		var a := k * TAU / 24
-		pts.append(r.get_center() + Vector2(cos(a) * r.size.x / 2, sin(a) * r.size.y / 2))
-	var pc: Color = B.RANK_COL[u.rank]
-	field.draw_colored_polygon(pts, pc)
-	pts.append(pts[0])
-	field.draw_polyline(pts, B.PLATE_LINE, 1)
-	_text(r.get_center(), B.TAG[u.rank], 14, UI.ink(pc))
+## 이펙트: 근접 베기 / 원거리 화살(꼬리는 코드 선, 앞끝을 적에 고정) / 마법 범위 고리 /
+## 칩 파편(벽 피격) / 족보 터짐 빛 (style-guide-v2 5-7, ui-spec 5장)
+func _draw_fx() -> void:
+	for e in fx:
+		var done: float = e.dur - e.t  # 지난 시간
+		match e.kind:
+			"slash":
+				_spr_mid("fx_all_slash", e.b, 16, 16, _anim(done, B.FX_SLASH))
+			"arrow":
+				field.draw_line(e.a, e.b, e.c, 3)
+				var dir: Vector2 = (e.b - e.a).normalized()
+				_spr_mid("fx_all_arrow", e.b - dir * 12.0, 8, 3)
+			"ring":
+				_spr_mid("fx_all_magic_ring", e.b, 52, 52, _anim(done, B.FX_RING))
+			"shard":
+				_spr_mid("fx_all_chip_shard", e.b, 3, 3, _anim(done, B.FX_SHARD))
+			"burst":
+				_spr_mid("fx_all_burst", e.b, 64, 64, _anim(done, B.FX_BURST))
 
 
 func _edge_col(rank: int) -> Color:

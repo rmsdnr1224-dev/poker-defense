@@ -10,8 +10,14 @@ const KING := {"♠": "다윗", "♥": "샤를마뉴", "♣": "알렉산더", "�
 const RIVAL := {"♠": "골리앗", "♥": "비두킨트", "♣": "다리우스 3세", "♦": "베르킨게토릭스"}
 const RIVAL_X := 1.3  # 숙적 상성: 숙적은 자기 상대 왕의 군대(같은 문양)에게 1.3배 피해
 
+## 에셋 파일 이름용 영문 (docs/art/style-guide-v2.md 7-1 이름 규칙)
+const SUIT_EN := {"♠": "spade", "♥": "heart", "♣": "club", "♦": "diamond"}
+const SUIT_I := {"♠": 0, "♥": 1, "♣": 2, "♦": 3}  # 문양 아이콘 시트 프레임 순서
+const BOSS_EN := {"♠": "goliath", "♥": "widukind", "♣": "darius", "♦": "vercingetorix"}
+
 # ---------- 병과 ----------
 const ROLES := ["근접", "원거리", "마법"]
+const ROLE_EN := {"근접": "melee", "원거리": "ranged", "마법": "magic"}
 const ROLE_COL := {"근접": Color("a7b1c2"), "원거리": Color("efe6cf"), "마법": Color("9b5de5")}
 const MELEE_MAX := 8  # 2~8 근접
 const RANGED_MAX := 12  # 9~Q 원거리 / K~A 마법
@@ -41,7 +47,7 @@ const RSF_EDGE_SEC := 0.25  # ♠→♥→♣→♦ (SUITS 순서) 한 색씩
 ## 반짝임 주기(초, 0 = 없음): 스트레이트 4 / 플러시 3 / 풀하우스 2 / 포카드 1.5 / SF 1 / 로열 0.5
 const SPARKLE_SEC := [0.0, 0.0, 0.0, 0.0, 4.0, 3.0, 2.0, 1.5, 1.0, 0.5]
 const SPARKLE_COL := Color("fff8e7")
-const SPARKLE_SHOW := 0.25  # 반짝임 한 번이 보이는 시간
+const SPARKLE_SHOW := 0.32  # 반짝임 한 번이 보이는 시간 (4프레임 × 80ms)
 const BIG_HAND := 3  # 이 등급(트리플) 이상이면 소환 때 화면 번쩍 + 큰 글씨
 ## 카드 창 확률 표와 족보 창 (카드를 잘 교체했을 때 한 판에 그 패가 나올 대략 확률)
 const ODDS := ["14.3%", "46.6%", "23.8%", "8.2%", "2.65%", "2.0%", "2.2%", "0.26%", "0.018%", "0.002%"]
@@ -100,3 +106,20 @@ const SPAWN_Y := WORLD_H - 30.0
 const ZOOM_STEPS := [2.0 / 3.0, 1.0, 4.0 / 3.0, 5.0 / 3.0]
 const ZOOM_DEFAULT := 1
 const PINCH_STEP := 1.25  # 두 손가락 거리가 이 비율만큼 벌어지거나 좁혀질 때마다 한 단계
+
+# ---------- 스프라이트 재생 값 (보이는 것만. 전투 계산·피해 시점과 무관) ----------
+## 결정 42: 유닛 대기 2프레임 × 400ms, 공격 2프레임 × 240ms, 타격은 2번째 프레임
+const IDLE_MS := 0.4
+const ATK_MS := 0.24
+## 적·숙적 2프레임 (style-guide-v2 4-4: 걷기 150ms, 숙적 공격 120ms. 태그는 walk+attack, 결정 45)
+const WALK_MS := 0.15
+const BOSS_ATK_MS := 0.12
+## 이펙트 [프레임 수, 프레임당 초] (style-guide-v2 5-7, 터짐 빛은 ui-spec 5장)
+const FX_SLASH := [4, 0.06]
+const FX_RING := [5, 0.06]
+const FX_SHARD := [4, 0.06]
+const FX_SPARKLE := [4, 0.08]
+const FX_BURST := [4, 0.08]
+const FX_ARROW_SEC := 0.12  # 화살은 1프레임, 날아가 보이는 시간 (꼬리는 코드 선)
+const SHARD_EVERY := 0.3  # 벽을 때리는 적 하나가 칩 파편을 튀기는 간격
+const FLOOR_VARIANTS := 3  # map_all_floor 3변형 (칸마다 고정 배정 — 난수 안 씀)

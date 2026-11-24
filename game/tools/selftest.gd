@@ -56,7 +56,7 @@ func _save_resume(sd: Node, gm: Node) -> int:
 	g.chips = 321
 	g.wall = 44.0
 	g.lv["마법"] = 2
-	g.grid[3][2] = {"suit": "♥", "rank": 5, "role": "마법", "cd": 0.0}
+	g.grid[3][2] = {"suit": "♥", "rank": 5, "role": "마법", "cd": 0.0, "atk_t": 0.0}
 	g._autosave()
 	if not sd.has_run():
 		fails += 1
