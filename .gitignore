@@ -9,3 +9,5 @@ build/
 export_credentials.cfg
 .env
 .remember/
+
+.claude/settings.local.json
