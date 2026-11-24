@@ -1,10 +1,15 @@
 extends Control
 ## 게임 화면 (프로토타입 v4.1 이식). 규칙·수치는 Balance, 족보는 Poker.
-## 화면: 상단 HUD 70 / 전장 720×1000 / 아래 패널 210. 전투는 계산식 판정, 고정 시간 간격(1/60초)으로 진행.
+## 화면 배치 (결정 18·20): 논리 24/333/70 × 배율 3 = HUD 72 / 전장 720×999 / 패널 210.
+## 합 1281 > 뷰포트 1280 이라 패널 맨 아래 1px은 잘림 (중요한 것을 두지 않음).
+## 전투는 계산식 판정, 고정 시간 간격(1/60초)으로 진행.
 
 const B := preload("res://scripts/balance.gd")
-const VIEW := Vector2(720, 1000)
-const FIELD_Y := 70.0
+const HUD_H := 72.0  # 논리 24
+const VIEW := Vector2(720, 999)  # 전장 = 논리 240×333
+const FIELD_Y := HUD_H
+const PANEL_Y := FIELD_Y + VIEW.y  # 1071
+const PANEL_H := 210.0  # 논리 70 (맨 아래 1px 잘림)
 const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
 const UNIT_R := 24.0  # 유닛 원 반지름 (모든 등급 같음)
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
@@ -835,9 +840,9 @@ func _build_ui() -> void:
 	# ---- 상단 HUD ----
 	var hud_bg := ColorRect.new()
 	hud_bg.color = Color("1d2230")
-	_place(hud_bg, Vector2.ZERO, Vector2(720, 70))
+	_place(hud_bg, Vector2.ZERO, Vector2(720, HUD_H))
 	var hud := _hbox(6)
-	_place(hud, Vector2(10, 0), Vector2(700, 70))
+	_place(hud, Vector2(10, 0), Vector2(700, HUD_H))
 	round_lbl = _left("", 19)
 	chip_lbl = _left("", 19, UI.GOLD)
 	wall_lbl = _left("", 19, UI.GOLD)
@@ -864,19 +869,24 @@ func _build_ui() -> void:
 	field.draw.connect(_draw_field)
 	field.gui_input.connect(_field_input)
 	_place(field, Vector2(0, FIELD_Y), VIEW)
-	var zc := Color(0.157, 0.188, 0.275, 0.85)
-	_place(UI.button("+", func(): _zoom_step(VIEW / 2, 1), zc, Color.WHITE, Vector2(58, 58), 30, 29),
-		Vector2(650, 84), Vector2(58, 58))
-	_place(UI.button("−", func(): _zoom_step(VIEW / 2, -1), zc, Color.WHITE, Vector2(58, 58), 30, 29),
-		Vector2(650, 152), Vector2(58, 58))
 
 	# ---- 아래 패널 ----
 	var panel := VBoxContainer.new()
-	panel.add_theme_constant_override("separation", 6)
-	_place(panel, Vector2(14, 1074), Vector2(692, 196))
+	panel.add_theme_constant_override("separation", 4)
+	_place(panel, Vector2(14, PANEL_Y), Vector2(692, PANEL_H))
+	# 줌 +/− 는 전장 밖(패널 첫 줄 오른쪽)에 둔다 — 전장 칸을 가리지 않게
+	var zrow := _hbox(6)
 	sel_lbl = _left("", 19, Color("ccccdd"))
-	sel_lbl.custom_minimum_size.y = 24
-	panel.add_child(sel_lbl)
+	sel_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	sel_lbl.size_flags_vertical = SIZE_SHRINK_CENTER
+	zrow.add_child(sel_lbl)
+	var zc := Color(0.157, 0.188, 0.275, 0.85)
+	for spec in [["−", -1], ["+", 1]]:
+		var zb := UI.button(spec[0], func(): _zoom_step(VIEW / 2, spec[1]), zc, Color.WHITE, Vector2(52, 38), 20, 10,
+			Color("555566"))
+		zb.size_flags_vertical = SIZE_SHRINK_CENTER
+		zrow.add_child(zb)
+	panel.add_child(zrow)
 	var tray_scroll := ScrollContainer.new()
 	tray_scroll.custom_minimum_size.y = 46
 	tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -974,7 +984,7 @@ func _build_ui() -> void:
 
 	# ---- 판매 바 ----
 	act_bar = _panel(Color(0.078, 0.094, 0.141, 0.95), 14, Color("444455"), 2, Vector2(12, 0))
-	_place(act_bar, Vector2(12, 982), Vector2(696, 76))
+	_place(act_bar, Vector2(12, PANEL_Y - 78), Vector2(696, 76))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
 	var ab := _hbox(10)
 	act_txt = RichTextLabel.new()
 	act_txt.bbcode_enabled = true
