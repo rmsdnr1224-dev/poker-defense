@@ -1,0 +1,28 @@
+# ui_all_appicon — 앱 아이콘 원본 24x24 (글자 없음)
+# 한 가지 생각만: "네 왕의 문양이 박힌 방패" = 카드 + 디펜스 (references.md 아이콘 줄)
+# 배경이 꽉 찬 사각형(펠트 어둠)이라 어느 크기로 여백을 더해도 티가 안 난다
+# 24의 정수배: 48(x2) 72(x3) 96(x4) 144(x6) 192(x8) — 안드로이드 런처 크기가 전부 정수배로 떨어진다
+qqqqqqqqqqqqqqqqqqqqqqqq
+qqqqqqqqqqqqqqqqqqqqqqqq
+qqqmmmmmmmmmmmmmmmmmmmqq
+qqqmbbbbbbbb1ffffffffmqq
+qqqmbbb9bbbb1fff9f9ffmqq
+qqqmbb999bbb1ff99999fmqq
+qqqmb99999bb1ff99999fmqq
+qqqmb99999bb1fff999ffmqq
+qqqmbb9b9bbb1ffff9fffmqq
+qqqmbbbbbbbb1ffffffffmqq
+qqqmbbbbbbbb1ffffffffmqq
+qqqm11111111111111111mqq
+qqqmiii9iiii1llll1lllmqq
+qqqmii999iii1lll111llmqq
+qqqmi99i99ii1ll11111lmqq
+qqqmiii9iiii1lll111llmqq
+qqqqmi999iii1llll1llmqqq
+qqqqqmiiiiii1llllllmqqqq
+qqqqqqmiiiii1lllllmqqqqq
+qqqqqqqqmiii1lllmqqqqqqq
+qqqqqqqqqqmi1lmqqqqqqqqq
+qqqqqqqqqqqmmmqqqqqqqqqq
+qqqqqqqqqqqqqqqqqqqqqqqq
+qqqqqqqqqqqqqqqqqqqqqqqq

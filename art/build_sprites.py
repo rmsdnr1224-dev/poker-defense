@@ -318,6 +318,24 @@ def contact_a7(scale=3):
     return out
 
 
+def contact_icon():
+    """앱 아이콘 검수: 24x24 원본을 실제 쓰는 크기로 키워 나란히 (전부 정수배라 안 흐려진다)."""
+    p = ASSETS / "ui" / "ui_all_appicon.png"
+    if not p.exists():
+        return None
+    ic = Image.open(p).convert("RGBA")
+    sizes = [24, 48, 72, 96, 192]
+    pad = 8
+    img = Image.new("RGBA", (sum(sizes) + pad * (len(sizes) + 1), 192 + pad * 2), (44, 48, 60, 255))
+    x = pad
+    for s in sizes:
+        img.alpha_composite(ic.resize((s, s), Image.NEAREST), (x, img.height - pad - s))
+        x += s + pad
+    out = PREVIEW / "_contact_appicon.png"
+    img.save(out)
+    return out
+
+
 def derive_minis(win=(4, 4, 20, 20)):
     """대기 줄용 16x16 미니 아이콘 12장 — 유닛 대기 1프레임에서 얼굴·방패 부분만 잘라 낸다.
     (축소하지 않는다 — style-guide-v2 5-3). 유닛 격자를 고치면 자동으로 따라 바뀐다."""
@@ -414,7 +432,7 @@ def main():
     minis = derive_minis()
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트 + 파생 미니 아이콘 {len(minis)}장. "
           "검사 통과 (크기·투명·팔레트·여백).")
-    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui(), contact_a7()):
+    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui(), contact_a7(), contact_icon()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:
