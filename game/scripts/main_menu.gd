@@ -9,6 +9,8 @@ var sfx_btn: Button
 var tb_note: Label
 var bgm_btn: Button
 var credits_dim: Control
+var stats_dim: Control
+var stats_lbl: Label
 
 
 func _ready() -> void:
@@ -84,6 +86,9 @@ func _ready() -> void:
 	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	UI.skin(cr)
 	m[1].add_child(cr)
+	var st := UI.button("기록 보기", func(): _open_stats(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(st)
+	m[1].add_child(st)
 	var sc := UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	UI.skin(sc)
 	m[1].add_child(sc)
@@ -101,6 +106,15 @@ func _ready() -> void:
 	UI.skin(cc)
 	m[1].add_child(cc)
 
+	m = UI.modal(self, "플레이 기록")
+	stats_dim = m[0]
+	stats_lbl = _note("", 22)
+	stats_lbl.custom_minimum_size.x = 500
+	m[1].add_child(stats_lbl)
+	var xc := UI.button("닫기", func(): stats_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(xc)
+	m[1].add_child(xc)
+
 	m = UI.modal(self, "종료")
 	quit_dim = m[0]
 	m[1].add_child(_note("웹 버전에서는 창(탭)을 닫아 주세요.", 21))
@@ -115,6 +129,27 @@ func _note(text: String, fs: int) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
+
+
+func _open_stats() -> void:
+	var s: Dictionary = SaveData.data.stats
+	var n := func(k: String) -> int: return int(s.get(k, 0))
+	var pct := func(a: String, b: String) -> String:
+		return "%d%%" % roundi(100.0 * float(s.get(a, 0)) / float(s.get(b, 0))) if float(s.get(b, 0)) > 0 else "-"
+	var t := "판 수  %d
+클리어  %d
+최고 도달  R%d
+업그레이드  %d회
+2배속 비율  %s
+정비 시간 사용  %s
+
+[소환한 패]" % [
+		n.call("runs"), n.call("wins"), n.call("best"), n.call("ups"), pct.call("t_fast", "t_wave"), pct.call("prep_used", "prep_given")]
+	for i in Balance.RANKS.size():
+		t += "
+%s  %d회" % [Balance.RANKS[i], n.call("r%d" % i)]
+	stats_lbl.text = t
+	stats_dim.show()
 
 
 func _open_setting() -> void:

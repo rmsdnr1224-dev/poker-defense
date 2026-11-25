@@ -10,6 +10,7 @@ func _initialize() -> void:
 	# 오토로드는 --script 로 돌리는 스크립트에서 전역 이름으로 안 보여 노드로 가져온다
 	var sd := root.get_node("SaveData")
 	var backup = sd.data.run.duplicate(true) if sd.has_run() else {}  # 검사가 실제 저장을 지우지 않게
+	fails += _scripts()
 	fails += _assets()
 	fails += _save_resume(sd, root.get_node("Game"))
 	fails += _smoke()
@@ -90,6 +91,22 @@ func _assets() -> int:
 	print("에셋 검사: %d개, %s" % [want.size(), "OK" if fails == 0 else "실패 %d" % fails])
 	return fails
 
+
+
+## 모든 .gd 가 파싱되는지 (화면 스크립트는 headless 검사에서 안 불려 에러가 숨는다)
+func _scripts() -> int:
+	var fails := 0
+	var n := 0
+	for dir in ["res://scripts", "res://autoload", "res://tools"]:
+		for f in ResourceLoader.list_directory(dir):
+			if not f.ends_with(".gd"):
+				continue
+			n += 1
+			if load(dir + "/" + f) == null:
+				fails += 1
+				print("FAIL 스크립트 파싱: ", dir + "/" + f)
+	print("스크립트 검사: %d개, %s" % [n, "OK" if fails == 0 else "실패 %d" % fails])
+	return fails
 
 ## 중간 저장 → 이어하기 → 판 끝나면 삭제 (백로그 6번). 실제 save.json 을 쓴다 (_initialize 가 원래 값 복구)
 func _save_resume(sd: Node, gm: Node) -> int:

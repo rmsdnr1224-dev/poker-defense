@@ -273,6 +273,7 @@ func summon() -> void:
 	var ev := Poker.eval_hand(hand)
 	summoned = true
 	card_st = card_st.map(func(s): return "kept" if s == "open" else s)
+	SaveData.stat_add("r%d" % ev[0])
 	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	sel_p = 0
 	card_open = false  # 소환하면 맵으로 돌아가서 배치
@@ -311,6 +312,9 @@ func _best_cell(role: String):
 func start_wave() -> void:
 	if phase != "prep":
 		return
+	SaveData.stat_add("prep_given", B.PREP)  # 정비 시간: 준 시간 / 쓴 시간 (일찍 시작하면 남은 만큼 안 씀)
+	SaveData.stat_add("prep_used", B.PREP - maxf(timer, 0.0))
+	SaveData.stat_max("best", round_no)
 	if not summoned:
 		summon()
 	var sold := 0
@@ -396,6 +400,7 @@ func upgrade(role: String) -> void:
 	if chips < c:
 		return
 	chips -= c
+	SaveData.stat_add("ups")
 	lv[role] += 1
 	render()
 
@@ -479,6 +484,10 @@ func step(dt: float) -> void:
 		if timer <= 0:
 			start_wave()
 		return
+	if phase == "wave":  # 배속 비율 기록 (웨이브 중 실시간만 — 끝 화면에서 계속 쌓이면 안 된다)
+		SaveData.stat_add("t_wave", dt)
+		if speed == 2:
+			SaveData.stat_add("t_fast", dt)
 	for k in speed:
 		if phase != "wave":
 			return
@@ -562,6 +571,11 @@ func _wave_step(dt: float) -> void:
 func game_over(win: bool) -> void:
 	phase = "over"
 	Sfx.play("over")
+	SaveData.stat_add("runs")
+	if win:
+		SaveData.stat_add("wins")
+	SaveData.stat_max("best", round_no)
+	SaveData.save()
 	if autosave:
 		SaveData.clear_run()  # 판이 끝나면 이어하기 저장 삭제
 	over_lbl.text = "52라운드 클리어!" if win else "칩벽이 무너졌어요"

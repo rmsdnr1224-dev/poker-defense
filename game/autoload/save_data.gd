@@ -9,6 +9,7 @@ var data := {
 	"sfx": true,  # 효과음
 	"bgm": true,  # 배경음 (곡은 백로그 7번)
 	"tutorial_done": false,  # 첫 실행 안내를 끝냈는지
+	"stats": {},  # 플레이 기록(로컬 전용): runs wins best ups r0~r9 t_wave t_fast prep_used prep_given
 	"run": {},  # 진행 중인 판 (정비 시간 시작마다 자동 저장, 판이 끝나면 비움)
 }
 
@@ -24,6 +25,15 @@ func load_data() -> void:
 	if parsed is Dictionary:
 		for k in parsed:
 			data[k] = parsed[k]
+
+
+## 기록 누적 (없는 키는 0에서 시작 → 옛 저장 파일도 안전). 저장은 자동 저장·판 끝에서
+func stat_add(k: String, v: float = 1.0) -> void:
+	data.stats[k] = float(data.stats.get(k, 0)) + v
+
+
+func stat_max(k: String, v: float) -> void:
+	data.stats[k] = maxf(float(data.stats.get(k, 0)), v)
 
 
 func save() -> void:
