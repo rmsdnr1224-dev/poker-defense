@@ -50,6 +50,9 @@ var summoned := false
 var card_open := true
 var pending := []  # 대기 유닛
 var sel_p := -1  # 선택한 대기 유닛 번호
+# 대기 줄에서 직접 고른 상태인지. 소환 직후 자동 선택(sel_p=0)과 구분한다 —
+# 배치된 유닛을 누르면 '그 유닛을 옮기려는 것'이 기본이고, 대기 유닛으로 바꿔 놓는 건 직접 고른 뒤에만
+var sel_p_pick := false
 var sel_u := NONE  # 선택한 배치 유닛 칸
 var enemies := []
 var spawn_q := []
@@ -178,6 +181,7 @@ func start_prep() -> void:
 	card_open = true
 	pending = []
 	sel_p = -1
+	sel_p_pick = false
 	sel_u = NONE
 	enemies = []
 	spawn_q = []
@@ -234,6 +238,7 @@ func _resume(run: Dictionary) -> bool:
 	pending = run.pending.map(func(u): return _unit_of(u, false))
 	summoned = bool(run.summoned)
 	sel_p = 0 if pending else -1
+	sel_p_pick = false
 	card_open = not summoned
 	timer = B.PREP
 	render()
@@ -277,6 +282,7 @@ func summon() -> void:
 	SaveData.stat_add("r%d" % ev[0])
 	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	sel_p = 0
+	sel_p_pick = false
 	card_open = false  # 소환하면 맵으로 돌아가서 배치
 	Sfx.play("big" if ev[0] >= B.BIG_HAND else "summon")
 	if ev[0] >= B.BIG_HAND:
@@ -337,6 +343,7 @@ func start_wave() -> void:
 		ribbon = {"t": B.RIBBON_SEC, "suits": B.BOSS[round_no].duplicate()}
 		shake = SHAKE_SEC
 	sel_p = -1
+	sel_p_pick = false
 	phase = "wave"
 	wave_t = 0.0
 	card_open = false
@@ -345,6 +352,7 @@ func start_wave() -> void:
 
 
 func _placed(u: Dictionary, cell: Vector2i) -> Dictionary:
+	Sfx.play("place")
 	if u.rank >= B.EDGE_FROM:  # 높은 패를 놓은 칸은 받침 반짝임 (자동·수동 배치 모두 여기를 지난다)
 		spark[cell] = BASE_SPARK_SEC
 	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0, "atk_t": 0.0}
@@ -446,23 +454,27 @@ func on_field(w: Vector2) -> void:
 			grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
 			grid[sel_u.y][sel_u.x] = cell
 			sel_u = c
-		elif sel_p >= 0 and sel_p < pending.size():  # 대기 유닛을 놓고, 원래 유닛은 대기열로
+			Sfx.play("place")
+		elif sel_p_pick and sel_p >= 0 and sel_p < pending.size():  # 대기 줄에서 고른 유닛을 놓고, 원래 유닛은 대기열로
 			grid[c.y][c.x] = _placed(pending[sel_p], c)
 			pending[sel_p] = {"suit": cell.suit, "rank": cell.rank, "role": cell.role}
-		else:
+		else:  # 배치된 유닛을 누르면 그 유닛을 고른다 (다시 눌러 옮기기)
 			sel_u = c
 			sel_p = -1
+			sel_p_pick = false
 		render()
 		return
 	if sel_p >= 0 and sel_p < pending.size():
 		grid[c.y][c.x] = _placed(pending[sel_p], c)
 		pending.remove_at(sel_p)
 		sel_p = 0 if pending else -1
+		sel_p_pick = false
 		render()
 		return
-	if sel_u != NONE:
+	if sel_u != NONE:  # 빈 칸으로 옮기기
 		grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
 		grid[sel_u.y][sel_u.x] = null
+		Sfx.play("place")
 		sel_u = c
 		render()
 
@@ -977,7 +989,7 @@ func render() -> void:
 		tray.add_child(UI.label("대기 유닛 없음", 18, UI.SUB))
 	for i in pending.size():
 		var u: Dictionary = pending[i]
-		var b := UI.button("", func(): sel_p = i; sel_u = NONE; render(), Color.TRANSPARENT, Color.WHITE,
+		var b := UI.button("", func(): sel_p = i; sel_p_pick = true; sel_u = NONE; render(), Color.TRANSPARENT, Color.WHITE,
 			Vector2(16, 16) * S, 14)
 		b.icon = UI.tex3("ui_%s_%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]])
 		b.expand_icon = false

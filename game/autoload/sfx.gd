@@ -2,7 +2,7 @@ extends Node
 ## 효과음. Sfx.play("이름") → assets/sfx/이름.wav. 설정 SaveData.data.sfx 로 끈다.
 ## 같은 소리가 겹쳐 쏟아지지 않게 이름별 최소 간격(초)을 둔다.
 
-const GAP := {"slash": 0.08, "arrow": 0.08, "magic": 0.15, "hit": 0.3}
+const GAP := {"slash": 0.08, "arrow": 0.08, "magic": 0.15, "hit": 0.3, "place": 0.08}
 var _cache := {}
 var _last := {}
 
