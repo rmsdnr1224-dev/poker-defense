@@ -8,6 +8,7 @@ var data := {
 	"confirm": true,  # 다시 시작 확인 창
 	"sfx": true,  # 효과음
 	"bgm": true,  # 배경음 (곡은 백로그 7번)
+	"tutorial_done": false,  # 첫 실행 안내를 끝냈는지
 	"run": {},  # 진행 중인 판 (정비 시간 시작마다 자동 저장, 판이 끝나면 비움)
 }
 

@@ -6,6 +6,7 @@ var confirm_btn: Button
 var setting_dim: Control
 var quit_dim: Control
 var sfx_btn: Button
+var tb_note: Label
 var bgm_btn: Button
 var credits_dim: Control
 
@@ -72,6 +73,14 @@ func _ready() -> void:
 	UI.skin(bgm_btn)
 	m[1].add_child(UI.row("효과음", sfx_btn))
 	m[1].add_child(UI.row("배경음", bgm_btn))
+	var tb := UI.button("안내 다시 보기", func():
+		SaveData.data.tutorial_done = false
+		SaveData.save()
+		tb_note.text = "다음 판에서 다시 보여드려요", UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(tb)
+	m[1].add_child(tb)
+	tb_note = _note("", 20)
+	m[1].add_child(tb_note)
 	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	UI.skin(cr)
 	m[1].add_child(cr)

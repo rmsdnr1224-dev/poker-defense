@@ -100,6 +100,15 @@ var over: Control
 var over_lbl: Label
 var over_sub: Label
 var restart_dim: Control
+var tut_dim: Control  # 첫 실행 안내
+var tut_step := 0
+var tut_title: Label
+var tut_note: Label
+var tut_btn: Button
+const TUT := [["① 카드 고르기", "카드 창에서 카드를 눌러 패를 만들어요.
+족보가 높을수록 강한 유닛이 나와요."], ["② 소환·배치", "소환한 유닛은 대기 목록에 들어가요.
+유닛을 고르고 빈 칸을 눌러 배치하세요."], ["③ 시작", "준비가 끝나면 라운드 시작을 누르세요.
+몰려오는 적에게서 성벽을 지켜요!"]]
 
 
 func _ready() -> void:
@@ -111,6 +120,25 @@ func _ready() -> void:
 	Game.resume_run = false
 	if run.is_empty() or not _resume(run):
 		new_game()
+	if not SaveData.data.tutorial_done:
+		_tut_show(0)
+
+
+func _tut_show(i: int) -> void:
+	tut_step = i
+	tut_title.text = TUT[i][0]
+	tut_note.text = TUT[i][1]
+	tut_btn.text = "시작" if i == TUT.size() - 1 else "다음"
+	tut_dim.show()
+
+
+func _tut_next() -> void:
+	if tut_step < TUT.size() - 1:
+		_tut_show(tut_step + 1)
+		return
+	tut_dim.hide()
+	SaveData.data.tutorial_done = true
+	SaveData.save()
 
 
 # ================= 판 진행 =================
@@ -445,6 +473,8 @@ static func row_y(r: int) -> float:
 
 func step(dt: float) -> void:
 	if phase == "prep":  # 정비 시간은 배속과 무관
+		if tut_dim.visible:  # 첫 실행 안내를 읽는 동안에는 정비 시간이 흐르지 않는다
+			return
 		timer -= dt
 		if timer <= 0:
 			start_wave()
@@ -1310,6 +1340,16 @@ func _build_ui() -> void:
 		var b := UI.button(spec[0], spec[1], UI.BTN, Color.WHITE, Vector2(0, 76), 26)
 		UI.skin(b, spec[2])
 		m[1].add_child(b)
+
+	# ---- 첫 실행 안내 (dim 이 터치를 막는다) ----
+	m = UI.modal(self, "")
+	tut_dim = m[0]
+	tut_title = m[1].get_child(0)
+	tut_note = _left("", 22, UI.TEXT)
+	m[1].add_child(tut_note)
+	tut_btn = UI.button("다음", _tut_next, UI.BTN, Color.WHITE, Vector2(0, 76), 26)
+	UI.skin(tut_btn, "go")
+	m[1].add_child(tut_btn)
 
 
 func _help_bbcode() -> String:
