@@ -6,8 +6,8 @@ const SAVE_PATH := "user://save.json"
 var data := {
 	"speed": 1,  # 시작 배속 (1 / 2)
 	"confirm": true,  # 다시 시작 확인 창
-	"sfx": true,  # 효과음
-	"bgm": true,  # 배경음 (곡은 백로그 7번)
+	"sfx_vol": 100,  # 효과음 볼륨 0~100 (0 = 꺼짐)
+	"bgm_vol": 100,  # 배경음 볼륨 0~100 (0 = 꺼짐)
 	"tutorial_done": false,  # 첫 실행 안내를 끝냈는지
 	"stats": {},  # 플레이 기록(로컬 전용): runs wins best ups r0~r9 t_wave t_fast prep_used prep_given
 	"run": {},  # 진행 중인 판 (정비 시간 시작마다 자동 저장, 판이 끝나면 비움)
@@ -25,6 +25,19 @@ func load_data() -> void:
 	if parsed is Dictionary:
 		for k in parsed:
 			data[k] = parsed[k]
+		# 옛 저장 파일 맞추기: 소리가 켜기/끄기(참/거짓)뿐이던 때 → 0~100 볼륨
+		for k in ["sfx", "bgm"]:
+			if not parsed.has(k + "_vol") and parsed.get(k, true) == false:
+				data[k + "_vol"] = 0
+			data.erase(k)
+	# 값이 깨져 있어도(없거나 참/거짓이거나 범위를 벗어남) 안전하게
+	for k in ["sfx_vol", "bgm_vol"]:
+		var v = data.get(k, 100)
+		if v is bool:
+			v = 100 if v else 0
+		elif not (v is int or v is float):
+			v = 100
+		data[k] = clampi(int(v), 0, 100)
 
 
 ## 기록 누적 (없는 키는 0에서 시작 → 옛 저장 파일도 안전). 저장은 자동 저장·판 끝에서

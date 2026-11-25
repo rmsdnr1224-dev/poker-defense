@@ -102,7 +102,8 @@ var help: Control
 var over: Control
 var over_lbl: Label
 var over_sub: Label
-var restart_dim: Control
+var menu_dim: Control  # 설정 버튼 창 (다시 시작·시작 화면·설정·계속하기)
+var setting_dim: Control  # 그 안의 설정 창 (언어·소리)
 var tut_dim: Control  # 첫 실행 안내
 var tut_step := 0
 var tut_title: Label
@@ -1035,25 +1036,22 @@ func _toggle_speed() -> void:
 	_sync_top_buttons()
 
 
-## 다시 시작: 언제든 가능 (확인 창은 설정에서 끌 수 있음). 확인 창이 떠 있는 동안 멈춤
-func _on_restart() -> void:
-	if not SaveData.data.confirm:
-		_restart_now()
-		return
+## 설정 버튼: 창이 떠 있는 동안 게임을 멈춘다 (이 창이 다시 시작 확인 역할도 한다)
+func _open_menu() -> void:
 	was_paused = paused
 	paused = true
 	_sync_top_buttons()
-	restart_dim.show()
+	menu_dim.show()
 
 
 func _restart_now() -> void:
-	restart_dim.hide()
+	menu_dim.hide()
 	over.hide()
 	new_game()
 
 
 func _restart_cancel() -> void:
-	restart_dim.hide()
+	menu_dim.hide()
 	paused = was_paused
 	_sync_top_buttons()
 
@@ -1160,9 +1158,9 @@ func _build_ui() -> void:
 		var l: Label = [chip_lbl, wall_lbl][i]
 		l.custom_minimum_size.x = 56
 		hud.add_child(l)
-	# 족보·다시 시작은 아이콘만, 일시정지(▶/⏸ 두 상태)와 배속은 글자 (ui_all_hud 3 족보 / 5 다시 시작)
+	# 족보는 아이콘만, 일시정지(▶/⏸ 두 상태)·설정·배속은 글자 (ui_all_hud 3 족보)
 	for spec in [["", 2, func(): help.show(), 56], ["⏸", -1, _toggle_pause, 56],
-			["", 4, _on_restart, 56], ["", -1, _toggle_speed, 92]]:
+			["설정", -1, _open_menu, 92], ["", -1, _toggle_speed, 92]]:
 		var b := UI.button(spec[0], spec[2], UI.BTN, UI.TEXT, Vector2(spec[3], 46), 20)
 		UI.skin(b, "normal", Color("efe6cf"), Vector2(6, 4))
 		if spec[1] >= 0:
@@ -1357,16 +1355,24 @@ func _build_ui() -> void:
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		oc.add_child(b)
 
-	# ---- 다시 시작 확인 창 ----
-	var m := UI.modal(self, "다시 시작할까요?")
-	restart_dim = m[0]
-	var note := _left("지금 판은 저장되지 않아요.", 20, UI.SUB)
+	# ---- 설정 버튼 창 (다시 시작 확인 창을 겸한다) ----
+	var m := UI.modal(self, "설정")
+	menu_dim = m[0]
+	var note := _left("다시 시작하면 지금 판은 저장되지 않아요.", 20, UI.SUB)
 	m[1].add_child(note)
 	for spec in [["처음부터 다시 시작", _restart_now, "danger"], ["시작 화면으로", Game.goto_menu, "normal"],
-			["계속하기", _restart_cancel, "normal"]]:
+			["설정", func(): setting_dim.show(), "normal"], ["계속하기", _restart_cancel, "go"]]:
 		var b := UI.button(spec[0], spec[1], UI.BTN, Color.WHITE, Vector2(0, 76), 26)
 		UI.skin(b, spec[2])
 		m[1].add_child(b)
+
+	# ---- 설정 창 (언어·소리 — 시작 화면 설정과 같은 내용) ----
+	m = UI.modal(self, "설정")
+	setting_dim = m[0]
+	UI.settings_rows(m[1])
+	var gc := UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(gc)
+	m[1].add_child(gc)
 
 	# ---- 첫 실행 안내 (dim 이 터치를 막는다) ----
 	m = UI.modal(self, "")

@@ -13,6 +13,7 @@ func _initialize() -> void:
 	fails += _scripts()
 	fails += _assets()
 	fails += _save_resume(sd, root.get_node("Game"))
+	fails += _vol_migrate(sd)
 	fails += _smoke()
 	if backup.is_empty():
 		sd.clear_run()
@@ -141,6 +142,25 @@ func _save_resume(sd: Node, gm: Node) -> int:
 		print("FAIL 판이 끝났는데 이어하기 저장이 남아 있음")
 	g2.free()
 	print("save/resume 검사: %s" % ("OK" if fails == 0 else "실패 %d" % fails))
+	return fails
+
+
+## 옛 저장 파일(소리가 켜기/끄기뿐)이 0~100 볼륨으로 옮겨지는지. 실제 save.json 을 쓰고 원래 값으로 되돌린다
+func _vol_migrate(sd: Node) -> int:
+	var fails := 0
+	var backup = sd.data.duplicate(true)
+	# [저장 파일 내용, 바라는 sfx_vol, 바라는 bgm_vol]
+	for case in [[{"sfx": false, "bgm": true}, 0, 100], [{}, 100, 100], [{"sfx_vol": 70, "bgm_vol": "깨짐"}, 70, 100]]:
+		FileAccess.open(sd.SAVE_PATH, FileAccess.WRITE).store_string(JSON.stringify(case[0]))
+		sd.data.sfx_vol = 100  # 새로 켠 것처럼 (load_data 는 기본값을 되돌리지 않는다)
+		sd.data.bgm_vol = 100
+		sd.load_data()
+		if int(sd.data.sfx_vol) != case[1] or int(sd.data.bgm_vol) != case[2] or sd.data.has("sfx"):
+			fails += 1
+			print("FAIL 소리 볼륨 옮기기: %s -> %s/%s" % [case[0], sd.data.sfx_vol, sd.data.bgm_vol])
+	sd.data = backup
+	sd.save()
+	print("소리 볼륨 검사: %s" % ("OK" if fails == 0 else "실패 %d" % fails))
 	return fails
 
 

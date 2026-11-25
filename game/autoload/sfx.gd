@@ -1,5 +1,5 @@
 extends Node
-## 효과음. Sfx.play("이름") → assets/sfx/이름.wav. 설정 SaveData.data.sfx 로 끈다.
+## 효과음. Sfx.play("이름") → assets/sfx/이름.wav. 볼륨은 설정 SaveData.data.sfx_vol (0 = 안 울림).
 ## 같은 소리가 겹쳐 쏟아지지 않게 이름별 최소 간격(초)을 둔다.
 
 const GAP := {"slash": 0.08, "arrow": 0.08, "magic": 0.15, "hit": 0.3, "place": 0.08}
@@ -8,7 +8,8 @@ var _last := {}
 
 
 func play(name: String) -> void:
-	if name == "" or not SaveData.data.get("sfx", true):
+	var vol := int(SaveData.data.get("sfx_vol", 100))
+	if name == "" or vol <= 0:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _last.get(name, -9.0) < GAP.get(name, 0.03):
@@ -18,7 +19,8 @@ func play(name: String) -> void:
 		_cache[name] = load("res://assets/sfx/%s.wav" % name)
 	var p := AudioStreamPlayer.new()
 	p.stream = _cache[name]
-	p.volume_db = -2.0  # 폰에서 작게 들려서 올림 (wav 는 import 에서 normalize)
+	# -2.0 은 볼륨 100 일 때의 기준값 (폰에서 작게 들려서 올림, wav 는 import 에서 normalize)
+	p.volume_db = -2.0 + linear_to_db(vol / 100.0)
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	p.play()

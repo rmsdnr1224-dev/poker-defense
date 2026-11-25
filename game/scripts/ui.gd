@@ -176,3 +176,50 @@ static func row(text: String, b: Button) -> HBoxContainer:
 	r.add_child(l)
 	r.add_child(b)
 	return r
+
+
+## static func 안에서는 오토로드 이름(SaveData·Bgm·Sfx)을 못 쓴다 → 트리 루트로 찾는다
+static func auto(name: String) -> Node:
+	return Engine.get_main_loop().root.get_node_or_null(name)
+
+
+## 설정 창의 공통 줄 (시작 화면·전장에서 같은 내용): 언어 + 소리 볼륨
+static func settings_rows(col: VBoxContainer) -> void:
+	var lang := button("한국어", Callable(), BTN, Color("efe6cf"), Vector2(150, 56))
+	skin(lang)
+	lang.disabled = true  # 지금은 한국어만 (전체 번역 전)
+	col.add_child(row("언어", lang))
+	var note := label("English 준비 중", 18, SUB)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(note)
+	col.add_child(vol_row("배경음", "bgm_vol"))
+	col.add_child(vol_row("효과음", "sfx_vol"))
+
+
+## "− 70 +" 한 줄 (폰에서 손가락으로 누르기 쉽게 큰 버튼). 누르는 즉시 저장·소리 반영
+static func vol_row(text: String, key: String) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	var l := label(text, 24)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(l)
+	var val := label("", 24)
+	val.custom_minimum_size.x = 74
+	var minus := button("−", Callable(), BTN, Color("efe6cf"), Vector2(74, 56), 30)
+	var plus := button("+", Callable(), BTN, Color("efe6cf"), Vector2(74, 56), 30)
+	skin(minus)
+	skin(plus)
+	var step := func(d: int) -> void:
+		var sd := auto("SaveData")
+		sd.data[key] = clampi(int(sd.data.get(key, 100)) + d, 0, 100)
+		sd.save()
+		val.text = "%d" % int(sd.data[key])
+		auto("Bgm").refresh()  # 배경음은 재생 중에도 볼륨이 바로 바뀐다
+	minus.pressed.connect(func(): step.call(-10))
+	plus.pressed.connect(func(): step.call(10))
+	r.add_child(minus)
+	r.add_child(val)
+	r.add_child(plus)
+	val.text = "%d" % int(auto("SaveData").data.get(key, 100))
+	return r

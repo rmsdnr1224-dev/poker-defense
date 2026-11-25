@@ -1,6 +1,6 @@
 extends Node
 ## 배경음. Bgm.play("menu"|"battle") / Bgm.stop(). 같은 곡을 또 요청하면 그대로 둔다.
-## 설정 SaveData.data.bgm 으로 끈다 (끄면 멈추고, 켜면 refresh() 로 현재 화면의 곡을 다시 시작).
+## 볼륨은 설정 SaveData.data.bgm_vol (0 이면 멈춤). 바꾼 뒤 refresh() 를 부르면 바로 반영된다.
 ## 곡은 assets/bgm/이름.wav — 같은 이름으로 덮어쓰면 교체된다.
 
 var _want := ""  # 지금 화면이 원하는 곡 (스위치가 꺼져 있어도 기억)
@@ -9,7 +9,6 @@ var _player: AudioStreamPlayer
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
-	_player.volume_db = -12.0  # 효과음보다는 조용하게, 다만 폰에서 들리게
 	add_child(_player)
 
 
@@ -25,10 +24,13 @@ func stop() -> void:
 	_player.stop()
 
 
-## 스위치가 바뀐 뒤 부른다: 꺼져 있으면 멈추고, 켜져 있으면 _want 곡을 (안 돌고 있으면) 시작.
+## 볼륨이 바뀐 뒤 부른다: 재생 중이면 볼륨만 바로 바뀌고, 0 이면 멈춘다.
 func refresh() -> void:
+	var vol := int(SaveData.data.get("bgm_vol", 100))
+	# -12.0 은 볼륨 100 일 때의 기준값 (효과음보다는 조용하게, 다만 폰에서 들리게)
+	_player.volume_db = -12.0 + linear_to_db(maxi(vol, 1) / 100.0)
 	var path := "res://assets/bgm/%s.wav" % _want
-	if _want == "" or not SaveData.data.get("bgm", true) or not ResourceLoader.exists(path):
+	if _want == "" or vol <= 0 or not ResourceLoader.exists(path):
 		_player.stop()
 		return
 	if _player.playing and _player.stream != null and _player.stream.resource_path == path:
