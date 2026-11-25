@@ -96,7 +96,10 @@ var up_btns := {}
 var card_btn: Button
 var go_btn: Button
 var act_bar: PanelContainer
+var act_pic: PanelContainer  # 초상화 받침 (테두리색 = 등급색)
+var act_face: TextureRect  # 초상화 24×24 ×3
 var act_txt: RichTextLabel
+var act_btns: VBoxContainer  # 판매·닫기 (배치된 유닛일 때만)
 var act_sell: Button
 var help: Control
 var over: Control
@@ -1000,12 +1003,10 @@ func render() -> void:
 			b.add_theme_stylebox_override(k, sb)
 		tray.add_child(b)
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
-	act_bar.visible = su != null
-	if su:
-		act_txt.text = "[b][color=#%s]%s %s[/color][/b]의 [b][color=#%s]%s[/color][/b] · %s\n공격 %d · 빈 칸=이동, 다른 유닛=자리 바꾸기" % [
-			B.SUIT_COL[su.suit].to_html(false), su.suit, B.KING[su.suit], B.ROLE_COL[su.role].to_html(false), su.role,
-			B.RANKS[su.rank], roundi(unit_stat(su).dmg * mult(su, ""))]
-		act_sell.text = "판매 +%d칩" % B.SELL[su.rank]
+	if su == null and sel_p >= 0 and sel_p < pending.size():
+		_fill_act(pending[sel_p], false)  # 대기 줄에서 고른 유닛도 같은 묶음으로 보여 준다
+	else:
+		_fill_act(su, true)
 	if prep and not summoned:
 		sel_lbl.text = "카드를 뽑아 유닛을 소환하세요"
 	elif sel_p >= 0 and sel_p < pending.size():
@@ -1015,6 +1016,33 @@ func render() -> void:
 		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
 	else:
 		sel_lbl.text = "유닛을 누르면 이동·판매 / 준비되면 시작"
+
+
+## 선택한 유닛 묶음 채우기: 초상화 + 스텟 3줄. u 가 null 이면 숨긴다 (안내는 sel_lbl 이 맡음).
+## placed=false 는 대기 줄에서 고른 유닛 — 판매·닫기 버튼은 안 보인다.
+func _fill_act(u, placed: bool) -> void:
+	act_bar.visible = u != null
+	if u == null:
+		return
+	var st := unit_stat(u)
+	var rc: Color = B.RANK_COL[u.rank]
+	# 초상화: idle 시트(24×24 2프레임)의 첫 프레임만 ×3 = 72×72
+	act_face.texture = UI.icon3("unit_%s_%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]], 0, 24)
+	var pb := UI.box(rc.darkened(0.6), 0, rc, 3)  # 등급색 테두리로 등급이 보이게
+	pb.set_content_margin_all(4)
+	act_pic.add_theme_stylebox_override("panel", pb)
+	var l2 := "공격 %d · 간격 %.2f초" % [roundi(st.dmg * mult(u, "")), st.iv]
+	if st.aoe:
+		l2 += " · 범위 %.1f칸" % (st.aoe / B.CELL)
+	act_txt.text = "\n".join([
+		"[b][color=#%s]%s %s[/color][/b]의 [b][color=#%s]%s[/color][/b] · [color=#%s]%s[/color]" % [
+			B.SUIT_COL[u.suit].to_html(false), u.suit, B.KING[u.suit],
+			B.ROLE_COL[u.role].to_html(false), u.role, rc.to_html(false), B.RANKS[u.rank]],
+		l2,
+		"사거리 %.1f칸 · %s 적에게 ×%.1f배 · 판매 +%d칩" % [
+			st.rng / B.CELL, u.suit, B.RIVAL_X, B.SELL[u.rank]]])
+	act_sell.text = "판매 +%d칩" % B.SELL[u.rank]
+	act_btns.visible = placed
 
 
 func _sync_top_buttons() -> void:
@@ -1291,27 +1319,37 @@ func _build_ui() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cw.add_child(hint)
 
-	# ---- 판매 바 ----
-	act_bar = _panel9("sell", Vector2(18, 6))
-	_place(act_bar, Vector2(12, PANEL_Y - 78), Vector2(696, 76))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
+	# ---- 선택한 유닛 묶음 (초상화 + 스텟 + 판매) ----
+	act_bar = _panel9("sell", Vector2(14, 6))
+	_place(act_bar, Vector2(12, PANEL_Y - 100), Vector2(696, 98))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
 	var ab := _hbox(10)
+	act_pic = PanelContainer.new()  # 받침 스타일박스는 등급색이라 _fill_act 에서 매번 덮어쓴다
+	act_pic.size_flags_vertical = SIZE_SHRINK_CENTER
+	act_face = TextureRect.new()
+	act_face.custom_minimum_size = Vector2(72, 72)
+	act_face.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	act_face.mouse_filter = MOUSE_FILTER_IGNORE
+	act_pic.add_child(act_face)
 	act_txt = RichTextLabel.new()
 	act_txt.bbcode_enabled = true
 	act_txt.fit_content = true
 	act_txt.scroll_active = false
 	act_txt.autowrap_mode = TextServer.AUTOWRAP_OFF
-	act_txt.add_theme_font_size_override("normal_font_size", 19)
-	act_txt.add_theme_font_size_override("bold_font_size", 19)
+	act_txt.add_theme_font_size_override("normal_font_size", 17)
+	act_txt.add_theme_font_size_override("bold_font_size", 17)
 	act_txt.size_flags_horizontal = SIZE_EXPAND_FILL
 	act_txt.size_flags_vertical = SIZE_SHRINK_CENTER
 	act_txt.mouse_filter = MOUSE_FILTER_IGNORE
-	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(0, 56), 21)
-	var close := UI.button("닫기", func(): sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(0, 56), 21)
-	UI.skin(act_sell, "danger")
-	UI.skin(close, "normal")
-	for n in [act_txt, act_sell, close]:
-		if n is Button:
-			n.size_flags_vertical = SIZE_SHRINK_CENTER
+	act_btns = VBoxContainer.new()
+	act_btns.add_theme_constant_override("separation", 4)
+	act_btns.size_flags_vertical = SIZE_SHRINK_CENTER
+	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(136, 40), 19)
+	var close := UI.button("닫기", func(): sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(136, 40), 19)
+	UI.skin(act_sell, "danger", Color("efe6cf"), Vector2(8, 2))
+	UI.skin(close, "normal", Color("efe6cf"), Vector2(8, 2))
+	act_btns.add_child(act_sell)
+	act_btns.add_child(close)
+	for n in [act_pic, act_txt, act_btns]:
 		ab.add_child(n)
 	act_bar.add_child(ab)
 
@@ -1400,7 +1438,7 @@ func _help_bbcode() -> String:
 			["K~A", "마법", "사거리 가장 김, 범위 공격, 느림 → 바깥 칸"]]:
 		h += "[cell]%s[/cell][cell][b][color=#%s]%s[/color][/b][/cell][cell]%s[/cell]" % [spec[0], B.ROLE_COL[spec[1]].to_html(false), spec[1], spec[2]]
 	h += "[/table]\n[font_size=17][color=#9999aa]풀하우스는 트리플 숫자, A-2-3-4-5 스트레이트는 5 기준. 문양은 그 카드의 문양(같은 숫자가 여럿이면 랜덤).[/color][/font_size]\n\n"
-	h += "[font_size=24][color=#e8b030]네 왕과 숙적 (숙적은 상대 왕의 군대에게 %s배 피해)[/color][/font_size]\n[table=4]" % str(B.RIVAL_X)
+	h += "[font_size=24][color=#e8b030]네 왕과 숙적 (유닛은 같은 문양 적에게 %s배 피해)[/color][/font_size]\n[table=4]" % str(B.RIVAL_X)
 	for t in ["문양", "왕", "숙적", "등장 라운드"]:
 		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
 	for s in B.SUITS:
