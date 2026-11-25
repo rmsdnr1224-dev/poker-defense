@@ -7,8 +7,8 @@
 ## 대기 (위에서부터)
 1. [코딩] A6 UI 연결 마무리 — 지금 `game/scripts/*.gd`에 미커밋 작업이 있음. 이어서 카드 창·버튼·HUD·시작 화면을 도트 에셋으로, 받침은 PNG로(코드 타원 제거). 완료 기준: 폰에서 도형이 하나도 안 보이고 check.ps1 통과 — 완료(2026-11-25·아래 커밋)
 2. [코딩] 설정 저장(시작 배속·확인 창) + 일시정지 화면 정리 + 설정 안에 '크레딧' 화면(내용은 `docs/credits.md`) — 완료(2026-11-25·아래 커밋). 설정 저장·확인 창은 이미 있었음
-3. [코딩] 효과음 1차: 재생 함수·볼륨, 설정에 효과음·배경음 켜기/끄기. 소리는 kenney.nl 오디오 팩(CC0) 우선, 부족하면 freesound CC0. 카드 넘김·교체·소환·높은 패 터짐·공격 3종·칩벽 피격·숙적 등장·버튼·게임 끝
-4. [코딩] 높은 패 연출: 스트레이트 이상 소환 시 화면 흔들림·글자 확대·받침 반짝임 + 족보 터짐 빛 에셋(이미 있음)
+3. [코딩] 효과음 1차 — 완료(2026-11-25·47eff05). 외부 다운로드가 막혀 `art/build_sfx.py`로 자체 합성(저작권 없음). 나중에 같은 이름 wav로 덮어쓰면 교체됨
+4. [코딩] 높은 패 연출 — 완료(2026-11-25·아래 커밋). 흔들림(소환·숙적 등장)·족보 글자 팝·받침 반짝임·중앙 터짐 빛. 폰 눈 확인은 아직
 5. [코딩] 첫 실행 안내 3단계(카드 고르기 → 소환·배치 → 시작), 설정에 다시 보기
 6. [코딩] 플레이 기록(로컬): 도달 라운드·클리어·패 등급 수·업그레이드 수·배속 비율·정비 시간 사용량. 설정에 '기록 보기'. 서버 전송 없음
 7. [코딩] 배경음 1차: freemusicarchive·opengameart의 CC0/CC BY 곡 중 중세·카지노 분위기 2곡(시작 화면·전투). 못 찾으면 후보 목록만 보고
@@ -23,5 +23,5 @@
 - 수익 모델 (광고 SDK·결제) / 게임 이름 / 스팀(PC 가로 화면) 출시 여부 / 출시 일정
 
 ## 제안
-- 소리·음악 파일 확보 — 막힘(다운로드 차단: kenney.nl 403, 변환 도구 없음). 근욱 님 다운로드 요청: kenney.nl의 Casino Audio·Impact Sounds·Interface Sounds zip(CC0)을 `assets_src/external/kenney.nl/`에 넣어 주기. wav 그대로 사용 가능(Godot가 읽음). 받으면 아트 쪽이 골라 `game/assets/sfx/`에 복사·credits 기록.
+- 효과음 품질 올리기(선택): 지금은 자체 합성이라 소리가 단순함. 더 좋게 하려면 kenney.nl의 Casino Audio·Impact Sounds·Interface Sounds zip(CC0)을 `assets_src/external/kenney.nl/`에 넣어 주시면 같은 이름(`btn·card·swap·summon·big·slash·arrow·magic·hit·boss·over`)으로 `game/assets/sfx/`에 덮어쓰고 credits에 기록하겠습니다.
 - 배경음 후보(opengameart, 검색 요약 기준, 받기 전 각 페이지 라이선스 재확인): 시작 화면 = [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale)(RandomMind, CC0, 루프 wav) / 전투 = [Medieval: King's Feast](https://opengameart.org/content/medieval-kings-feast)(CC0, 루프) 또는 [Medieval fair [Loop]](https://opengameart.org/content/medieval-fair-loop)(Woli34, CC0). 예비: [Market Day](https://opengameart.org/content/medieval-market-day)(CC0), [Dragon Tail Tavern](https://opengameart.org/content/dragon-tail-tavern)(CC BY 4.0, 출처 표기 필요). 카지노풍은 못 찾음.

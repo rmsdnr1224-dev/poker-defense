@@ -32,6 +32,15 @@ var was_paused := false
 var toast = null  # {"text","t","big"}
 var ribbon = null  # 숙적 등장 리본 {"t", "suits"}
 var flash := 0.0
+# 높은 패 연출 (그리기만 흔든다 — 터치 좌표는 그대로)
+const SHAKE_SEC := 0.3  # 화면 흔들림 시간
+const SHAKE_PX := 9.0  # 흔들림 최대 폭 (화면 px)
+const TOAST_POP_SEC := 0.35  # 족보 글자가 커졌다 돌아오는 시간
+const TOAST_POP_SCALE := 1.7  # 처음 크기 배율
+const BASE_SPARK_SEC := 1.0  # 배치한 받침 반짝임 시간
+var shake := 0.0
+var burst_t := 0.0  # 소환 순간 화면 중앙 터짐 빛 남은 시간
+var spark := {}  # 칸(Vector2i) → 받침 반짝임 남은 시간
 var fx := []
 var timer := 0.0
 var deck := []
@@ -121,6 +130,9 @@ func new_game() -> void:
 	toast = null
 	ribbon = null
 	flash = 0.0
+	shake = 0.0
+	burst_t = 0.0
+	spark = {}
 	paused = false
 	_sync_top_buttons()
 	start_prep()
@@ -239,6 +251,8 @@ func summon() -> void:
 	Sfx.play("big" if ev[0] >= B.BIG_HAND else "summon")
 	if ev[0] >= B.BIG_HAND:
 		flash = 1.2
+		shake = SHAKE_SEC
+		burst_t = B.FX_BURST[0] * B.FX_BURST[1]
 		show_toast(B.RANKS[ev[0]] + "!", ev[0])
 	render()
 
@@ -276,7 +290,7 @@ func start_wave() -> void:
 		var u: Dictionary = pending.pop_front()
 		var cell = _best_cell(u.role)
 		if cell != null:
-			grid[cell.y][cell.x] = _placed(u)
+			grid[cell.y][cell.x] = _placed(u, cell)
 			if u.rank >= B.EDGE_FROM:  # 스트레이트 이상: 유닛 중심에 족보 터짐 빛 1회 (ui-spec 5장)
 				_fx("burst", Vector2.ZERO, Vector2(col_x(cell.x), row_y(cell.y) - 24),
 					B.SPARKLE_COL, B.FX_BURST[0] * B.FX_BURST[1])
@@ -288,6 +302,7 @@ func start_wave() -> void:
 	elif B.BOSS.has(round_no):
 		Sfx.play("boss")
 		ribbon = {"t": B.RIBBON_SEC, "suits": B.BOSS[round_no].duplicate()}
+		shake = SHAKE_SEC
 	sel_p = -1
 	phase = "wave"
 	wave_t = 0.0
@@ -296,7 +311,9 @@ func start_wave() -> void:
 	render()
 
 
-func _placed(u: Dictionary) -> Dictionary:
+func _placed(u: Dictionary, cell: Vector2i) -> Dictionary:
+	if u.rank >= B.EDGE_FROM:  # 높은 패를 놓은 칸은 받침 반짝임 (자동·수동 배치 모두 여기를 지난다)
+		spark[cell] = BASE_SPARK_SEC
 	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0, "atk_t": 0.0}
 
 
@@ -396,7 +413,7 @@ func on_field(w: Vector2) -> void:
 			grid[sel_u.y][sel_u.x] = cell
 			sel_u = c
 		elif sel_p >= 0 and sel_p < pending.size():  # 대기 유닛을 놓고, 원래 유닛은 대기열로
-			grid[c.y][c.x] = _placed(pending[sel_p])
+			grid[c.y][c.x] = _placed(pending[sel_p], c)
 			pending[sel_p] = {"suit": cell.suit, "rank": cell.rank, "role": cell.role}
 		else:
 			sel_u = c
@@ -404,7 +421,7 @@ func on_field(w: Vector2) -> void:
 		render()
 		return
 	if sel_p >= 0 and sel_p < pending.size():
-		grid[c.y][c.x] = _placed(pending[sel_p])
+		grid[c.y][c.x] = _placed(pending[sel_p], c)
 		pending.remove_at(sel_p)
 		sel_p = 0 if pending else -1
 		render()
@@ -544,6 +561,12 @@ func _process(delta: float) -> void:
 			ribbon = null
 	if flash > 0:
 		flash -= dt
+	shake = maxf(0.0, shake - dt)
+	burst_t = maxf(0.0, burst_t - dt)
+	for c in spark.keys():
+		spark[c] -= dt
+		if spark[c] <= 0:
+			spark.erase(c)
 	if phase == "prep":
 		var sec := ceili(timer)
 		timer_lbl.text = "⏱ %d" % sec
@@ -698,7 +721,8 @@ func _unit_sheet(u: Dictionary) -> Array:
 func _draw_field() -> void:
 	var f := field
 	f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color("0f131c"))
-	f.draw_set_transform((_off() - cam * cam_s).round(), 0, Vector2(cam_s, cam_s))
+	var jit := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * SHAKE_PX * (shake / SHAKE_SEC)
+	f.draw_set_transform((_off() - cam * cam_s + jit).round(), 0, Vector2(cam_s, cam_s))
 	# 바닥 타일 30×30 (칸과 같은 크기, 3변형을 칸마다 고정 배정) + 길 타일 60×30 세로 반복
 	for r in 17:  # TOP(60) 부터 아래 여백까지 = 16줄 + 적 출현 띠 1줄
 		var wy: float = B.TOP + r * B.CELL
@@ -741,6 +765,10 @@ func _draw_field() -> void:
 				f.draw_rect(Rect2((o + Vector2(2, 2)) * S, Vector2(26, 26) * S), edge, false, S)
 			if sel_u == Vector2i(x, y):
 				f.draw_rect(Rect2((o + Vector2(1, 1)) * S, Vector2(28, 28) * S), Color.WHITE, false, S)
+			if spark.has(Vector2i(x, y)):  # 소환 직후 받침 반짝임 (3곳, 시점 어긋나게)
+				for k in 3:
+					_spr("fx_all_sparkle", o + Vector2(5 + k * 9, 22 + (k % 2) * 3), 5, 5,
+						_anim(clock + k * 0.05, B.FX_SPARKLE))
 			var period: float = B.SPARKLE_SEC[u.rank]
 			var ph := fmod(clock + (x + y) * 0.37, period) if period > 0 else -1.0
 			if ph >= 0.0 and ph < B.SPARKLE_SHOW:  # 반짝임 5×5 (칸마다 시점 어긋나게)
@@ -766,11 +794,20 @@ func _draw_field() -> void:
 	f.draw_set_transform(Vector2.ZERO)
 	if flash > 0:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(UI.GOLD, flash * 0.25))
+	if burst_t > 0:  # 족보 터짐 빛: 화면 중앙, 2배 확대
+		var bd: float = B.FX_BURST[0] * B.FX_BURST[1] - burst_t
+		f.draw_set_transform(VIEW / 2 - Vector2(64, 64) * S, 0, Vector2(2, 2))
+		_spr("fx_all_burst", Vector2.ZERO, 64, 64, mini(B.FX_BURST[0] - 1, _anim(bd, B.FX_BURST)))
+		f.draw_set_transform(Vector2.ZERO)
 	if ribbon:
 		_draw_ribbon()
 	if toast:
 		var a := minf(1.0, toast.t)
-		_text(VIEW / 2, toast.text, 64 if toast.big else 38, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
+		var fs := 64 if toast.big else 38
+		if toast.big:  # 커졌다 제자리로
+			var pop := clampf((1.6 - toast.t) / TOAST_POP_SEC, 0.0, 1.0)
+			fs = roundi(fs * lerpf(TOAST_POP_SCALE, 1.0, 1.0 - pow(1.0 - pop, 3)))
+		_text(VIEW / 2, toast.text, fs, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
 	if paused:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0, 0, 0, 0.35))
 		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE, 8)
