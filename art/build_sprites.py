@@ -33,10 +33,11 @@ MARK_INK = "9"  # 문양 기호 색 = 10 빛 (style-guide-v2 3-1)
 OUTLINE = "1"   # 02 외곽선
 OUTLINE_DIRECTIVE = "# 외곽선 자동"  # txt에 이 줄이 있으면 1px 외곽선을 자동으로 두른다
 
-FOLDER = {"unit": "units", "enemy": "enemies", "boss": "bosses",
+FOLDER = {"unit": "units", "rankmark": "units", "enemy": "enemies", "boss": "bosses",
           "ui": "ui", "card": "cards", "fx": "fx", "map": "map", "wall": "map"}
 # 종류별 허용 캔버스 크기 (style-guide-v2 1-3)
-SIZE = {"unit": [(24, 24)], "enemy": [(16, 16)], "boss": [(48, 48), (48, 56)]}
+SIZE = {"unit": [(24, 24)], "rankmark": [(24, 24)], "enemy": [(16, 16)],
+        "boss": [(48, 48), (48, 56)]}
 MARGIN = {"unit": 1, "boss": 1}  # 사방 1px 비움 (등급 테두리 셰이더 자리)
 
 FELT = (30, 59, 51)        # 28 펠트 — 미리보기 배경 (전장 바닥색)
@@ -376,6 +377,45 @@ def contact_rank(scale=3, cell=30):
     return out
 
 
+RANK_TAGS = ["hc", "1p", "2p", "3k", "st", "fl", "fh", "4k", "sf", "rsf"]
+
+
+def contact_rankmark(scale=3, cell=30):
+    """등급 장식 덧그림 10장 대조 시트. 윗줄 = 받침+유닛+덧그림 (실제 화면 배율 3),
+    아랫줄 = 같은 그림을 12px로 줄여 다시 키운 것 (멀리서 구분되는지 확인용)."""
+    up = ASSETS / "units" / "unit_heart_melee_idle.png"
+    bp = ASSETS / "fx" / "fx_all_rank_base.png"
+    marks = [(t, ASSETS / "units" / f"rankmark_all_{t}.png") for t in RANK_TAGS]
+    if not (up.exists() and all(p.exists() for _, p in marks)):
+        return None
+    unit = Image.open(up).convert("RGBA")
+    u0 = unit.crop((0, 0, unit.height, unit.height))
+    base = Image.open(bp).convert("RGBA") if bp.exists() else None
+    bw = 28
+    img = Image.new("RGBA", (cell * len(marks) * scale, cell * 2 * scale), FELT + (255,))
+    for gx in range(0, img.width, cell * scale):
+        for y in range(img.height):
+            img.putpixel((gx, y), FELT_LIGHT + (255,))
+    for i, (_, p) in enumerate(marks):
+        cx, baseline = i * cell + cell // 2, 27
+        # 한 칸을 논리 좌표로 먼저 합성해 두고, 원래 크기 / 12px 축소를 둘 다 보여 준다
+        cellimg = Image.new("RGBA", (cell, cell), (0, 0, 0, 0))
+        if base:
+            cellimg.alpha_composite(base.crop((i * bw, 0, (i + 1) * bw, base.height)),
+                                    (cell // 2 - 14, baseline - 4))
+        cellimg.alpha_composite(u0, (cell // 2 - 12, baseline - 22))
+        cellimg.alpha_composite(Image.open(p).convert("RGBA"), (cell // 2 - 12, baseline - 22))
+        img.alpha_composite(cellimg.resize((cell * scale, cell * scale), Image.NEAREST),
+                            (i * cell * scale, 0))
+        far = cellimg.resize((cell // 2, cell // 2), Image.BOX)  # 24px 그림 -> 12px
+        img.alpha_composite(far.resize((cell * scale, cell * scale), Image.NEAREST),
+                            (i * cell * scale, cell * scale))
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    out = PREVIEW / "_contact_rankmark_x3.png"
+    img.save(out)
+    return out
+
+
 def verify(path, w, h, n):
     """자체 검사: 시트 크기, 팔레트 밖 색 없음, 반투명 없음, 종류별 캔버스·여백 규격."""
     kind = path.name.split("_")[0]
@@ -392,7 +432,8 @@ def verify(path, w, h, n):
             if a:
                 opaque += 1
                 assert (r, g, b) in rgbs, f"{path.name}: ({x},{y}) 팔레트 밖 색 #{r:02X}{g:02X}{b:02X}"
-    assert opaque, f"{path.name}: 전부 투명"
+    # 등급 덧그림만 예외: 노페어는 '장식 없음' = 완전 투명 1장이 정답
+    assert opaque or kind == "rankmark", f"{path.name}: 전부 투명"
     m = MARGIN.get(kind)
     warn = []
     if m:
@@ -432,7 +473,8 @@ def main():
     minis = derive_minis()
     print(f"\n{len(txts)}개 txt -> {len(built)}장 시트 + 파생 미니 아이콘 {len(minis)}장. "
           "검사 통과 (크기·투명·팔레트·여백).")
-    for c in (contact_units(), contact_scale(), contact_rank(), contact_ui(), contact_a7(), contact_icon()):
+    for c in (contact_units(), contact_scale(), contact_rank(), contact_rankmark(),
+              contact_ui(), contact_a7(), contact_icon()):
         if c:
             print(f"검수 시트: {c.relative_to(ROOT)}")
     for w in warns:
