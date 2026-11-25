@@ -8,6 +8,8 @@ const SUITS := ["♠", "♥", "♣", "♦"]
 const SUIT_COL := {"♠": Color("2e5eaa"), "♥": Color("d9412b"), "♣": Color("16a085"), "♦": Color("e8b030")}
 const KING := {"♠": "다윗", "♥": "샤를마뉴", "♣": "알렉산더", "♦": "카이사르"}
 const RIVAL := {"♠": "골리앗", "♥": "비두킨트", "♣": "다리우스 3세", "♦": "베르킨게토릭스"}
+## 숙적 칭호 (결정 7: '악당'이 아니라 '위대한 숙적'). 등장 리본 둘째 줄
+const RIVAL_TITLE := {"♠": "가드의 거인", "♥": "작센의 늑대", "♣": "왕 중의 왕", "♦": "갈리아의 왕"}
 const RIVAL_X := 1.3  # 숙적 상성: 숙적은 자기 상대 왕의 군대(같은 문양)에게 1.3배 피해
 
 ## 에셋 파일 이름용 영문 (docs/art/style-guide-v2.md 7-1 이름 규칙)
@@ -122,4 +124,7 @@ const FX_SPARKLE := [4, 0.08]
 const FX_BURST := [4, 0.08]
 const FX_ARROW_SEC := 0.12  # 화살은 1프레임, 날아가 보이는 시간 (꼬리는 코드 선)
 const SHARD_EVERY := 0.3  # 벽을 때리는 적 하나가 칩 파편을 튀기는 간격
+const RIBBON_SEC := 3.0  # 숙적 등장 리본이 떠 있는 시간
 const FLOOR_VARIANTS := 3  # map_all_floor 3변형 (칸마다 고정 배정 — 난수 안 씀)
+## 배치 칸 선 (결정 60): 논리 1px, 팔레트 02 외곽선 색, 낮은 불투명도로 늘 보이게
+const GRID_LINE := Color("1c1f2859")

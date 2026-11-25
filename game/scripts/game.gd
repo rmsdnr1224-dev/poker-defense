@@ -30,6 +30,7 @@ var speed := 1
 var paused := false
 var was_paused := false
 var toast = null  # {"text","t","big"}
+var ribbon = null  # 숙적 등장 리본 {"t", "suits"}
 var flash := 0.0
 var fx := []
 var timer := 0.0
@@ -118,6 +119,7 @@ func new_game() -> void:
 	phase = "prep"
 	speed = int(SaveData.data.speed)
 	toast = null
+	ribbon = null
 	flash = 0.0
 	paused = false
 	_sync_top_buttons()
@@ -280,7 +282,7 @@ func start_wave() -> void:
 	if sold:
 		show_toast("자리가 없어 %d기 자동 판매" % sold, 0)
 	elif B.BOSS.has(round_no):
-		show_toast("숙적 등장: " + " · ".join(B.BOSS[round_no].map(func(s): return B.RIVAL[s])), 3)
+		ribbon = {"t": B.RIBBON_SEC, "suits": B.BOSS[round_no].duplicate()}
 	sel_p = -1
 	phase = "wave"
 	wave_t = 0.0
@@ -528,6 +530,10 @@ func _process(delta: float) -> void:
 		toast.t -= dt
 		if toast.t <= 0:
 			toast = null
+	if ribbon:
+		ribbon.t -= dt
+		if ribbon.t <= 0:
+			ribbon = null
 	if flash > 0:
 		flash -= dt
 	if phase == "prep":
@@ -692,6 +698,10 @@ func _draw_field() -> void:
 			var wx := col_x(c) - B.CELL / 2
 			_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
 		_spr("map_all_road", Vector2(B.PATH_L, wy) / S, 60, 30)
+	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
+		for x in B.COLS:
+			f.draw_rect(Rect2(col_x(x) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
+				B.GRID_LINE, false, S)
 	# 칩벽: 체력 구간 4단계 (1=100~76 / 2=75~51 / 3=50~26 / 4=25~1)
 	var w := wall / B.WALL_HP
 	var stage: int = 1 if w > 0.75 else 2 if w > 0.5 else 3 if w > 0.25 else 4
@@ -748,6 +758,8 @@ func _draw_field() -> void:
 	f.draw_set_transform(Vector2.ZERO)
 	if flash > 0:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(UI.GOLD, flash * 0.25))
+	if ribbon:
+		_draw_ribbon()
 	if toast:
 		var a := minf(1.0, toast.t)
 		_text(VIEW / 2, toast.text, 64 if toast.big else 38, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
@@ -755,6 +767,20 @@ func _draw_field() -> void:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0, 0, 0, 0.35))
 		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE)
 		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE)
+
+
+## 숙적 등장 리본 200×28 + 초상 32×32. 좌표는 docs/art/ui-spec.md 5장 표 그대로 (논리 px × 3)
+func _draw_ribbon() -> void:
+	for i in ribbon.suits.size():
+		var suit: String = ribbon.suits[i]
+		var p := Vector2(20, 40 + i * 32) * S  # 가로 가운데(논리 x=20), 여러 명이면 아래로 쌓음
+		_spr("ui_all_boss_ribbon", p / S, 200, 28)
+		_spr("ui_%s_%s_face" % [B.SUIT_EN[suit], B.BOSS_EN[suit]], p / S + Vector2(6, -2), 32, 32)
+		var a := minf(1.0, ribbon.t)
+		field.draw_string(font, p + Vector2(44, 16) * S, B.RIVAL[suit], HORIZONTAL_ALIGNMENT_LEFT, -1, 30,
+			Color(Color("efe6cf"), a))
+		field.draw_string(font, p + Vector2(44, 25) * S, B.RIVAL_TITLE[suit], HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
+			Color(B.SUIT_COL[suit].lightened(0.35), a))
 
 
 ## 이펙트: 근접 베기 / 원거리 화살(꼬리는 코드 선, 앞끝을 적에 고정) / 마법 범위 고리 /
@@ -831,18 +857,22 @@ func render() -> void:
 		var top: Button = top_btns[i]
 		top.text = "확정" if open or st == "kept" else "교체됨"
 		top.mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
-		UI.paint(top, Color("3d5a80") if st == "swapped" else Color("4a7c59"))
+		UI.skin(top, "normal" if st == "swapped" else "go", Color("efe6cf"), Vector2(4, 4))
 		bot_btns[i].modulate.a = 1.0 if open else 0.0
 		bot_btns[i].mouse_filter = MOUSE_FILTER_STOP if open else MOUSE_FILTER_IGNORE
 		var lbls: Array = card_lbls[i]
 		lbls[0].text = Poker.face(c.v)
-		lbls[1].text = c.s
-		for l in [lbls[0], lbls[1]]:
-			l.add_theme_color_override("font_color", B.SUIT_COL[c.s])  # 4색 카드
-		lbls[2].text = Poker.role_of(c.v)
-		lbls[2].add_theme_color_override("font_color", B.ROLE_COL[Poker.role_of(c.v)].darkened(0.45))  # 밝은 병과색은 카드 위에서 안 보여 어둡게
-		card_boxes[i].add_theme_stylebox_override("panel",
-			UI.box(Color("f4f1ea"), 12, UI.GOLD if i in ev[1] else Color.TRANSPARENT, 4))
+		lbls[0].add_theme_color_override("font_color", B.SUIT_COL[c.s])  # 숫자도 군대 4색 (결정 3)
+		for k in [1, 2]:  # 작은·큰 문양 7×7 (에셋이 이미 문양 색)
+			lbls[k].texture = UI.icon3("ui_all_suits_7x7", B.SUIT_I[c.s], 7)
+		lbls[3].text = Poker.role_of(c.v)
+		lbls[3].add_theme_color_override("font_color", B.ROLE_COL[Poker.role_of(c.v)].darkened(0.45))  # 밝은 병과색은 상아 카드 위에서 안 보여 어둡게
+		# 테두리: 족보에 든 카드 = 금 / 확정 = 시작색 / 교체 = ♠중간 (ui-spec 3장)
+		var ec: Color = UI.GOLD if i in ev[1] else Color("2fa36b") if st == "kept" \
+			else Color("5a8ad6") if st == "swapped" else Color.TRANSPARENT
+		var eb := UI.box(Color.TRANSPARENT, 0, ec, 3 if ec.a > 0 else 0)
+		eb.set_content_margin_all(0)
+		lbls[4].add_theme_stylebox_override("panel", eb)
 	for k in 10:
 		var now := k == r
 		odds_cells[k][0].add_theme_stylebox_override("panel", UI.box(UI.GOLD if now else Color.TRANSPARENT, 6))
@@ -857,13 +887,14 @@ func render() -> void:
 		tray.add_child(UI.label("대기 유닛 없음", 18, UI.SUB))
 	for i in pending.size():
 		var u: Dictionary = pending[i]
-		var b := UI.button("%s%s\n%s" % [u.suit, u.role[0], B.TAG[u.rank]], func(): sel_p = i; sel_u = NONE; render(),
-			B.SUIT_COL[u.suit], UI.ink(B.SUIT_COL[u.suit]), Vector2(46, 46), 14, 23)
-		var sb := UI.box(B.SUIT_COL[u.suit], 23, Color.WHITE if i == sel_p else B.ROLE_COL[u.role], 3)
+		var b := UI.button("", func(): sel_p = i; sel_u = NONE; render(), Color.TRANSPARENT, Color.WHITE,
+			Vector2(16, 16) * S, 14)
+		b.icon = UI.tex3("ui_%s_%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]])
+		b.expand_icon = false
+		var sb := UI.box(B.RANK_COL[u.rank], 0, Color.WHITE if i == sel_p else Color.TRANSPARENT, 3)
 		sb.set_content_margin_all(0)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(k, sb)
-		b.add_theme_constant_override("line_spacing", -4)
 		tray.add_child(b)
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	act_bar.visible = su != null
@@ -874,8 +905,9 @@ func render() -> void:
 		act_sell.text = "판매 +%d칩" % B.SELL[su.rank]
 	if prep and not summoned:
 		sel_lbl.text = "카드를 뽑아 유닛을 소환하세요"
-	elif sel_p >= 0:
-		sel_lbl.text = "대기 유닛 선택됨 → 빈 칸이나 유닛을 누르세요"
+	elif sel_p >= 0 and sel_p < pending.size():
+		var pu: Dictionary = pending[sel_p]
+		sel_lbl.text = "대기 %s %s · %s → 빈 칸이나 유닛을 누르세요" % [pu.suit, pu.role, B.RANKS[pu.rank]]
 	elif not prep:
 		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
 	else:
@@ -884,10 +916,9 @@ func render() -> void:
 
 func _sync_top_buttons() -> void:
 	speed_btn.text = "%d배속" % speed
-	UI.paint(speed_btn, UI.GOLD if speed == 2 else Color("2a3042"), Color("222222") if speed == 2 else Color.WHITE, 10,
-		UI.GOLD if speed == 2 else Color("555566"))
+	UI.skin(speed_btn, "go" if speed == 2 else "normal", Color("efe6cf"), Vector2(6, 4))
 	pause_btn.text = "▶" if paused else "⏸"
-	UI.paint(pause_btn, UI.RED if paused else Color("2a3042"), Color.WHITE, 10, UI.RED if paused else Color("555566"))
+	UI.skin(pause_btn, "danger" if paused else "normal", Color("efe6cf"), Vector2(6, 4))
 
 
 # ================= 버튼 =================
@@ -945,6 +976,55 @@ func _panel(bg: Color, radius: int, border := Color.TRANSPARENT, bw := 0, pad :=
 	return p
 
 
+## 9-slice 패널 (ui-spec 1장: 패널 24×24, 모서리 6 논리px). kind: card / confirm / sell
+func _panel9(kind: String, pad := Vector2(18, 14)) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.sb9("ui_all_panel_" + kind, 6, pad))
+	return p
+
+
+## 카드 한 장 (앞면 틀 40×44 + 숫자·문양. 좌표는 docs/art/ui-spec.md 3장, 논리 px × 3)
+func _card_face(i: int) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(40, 44) * S
+	var face := TextureRect.new()
+	face.texture = UI.tex3("card_all_front")
+	face.set_anchors_preset(PRESET_FULL_RECT)
+	face.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_child(face)
+	var num := _left("", 32)  # 숫자 (4,4), 글자 높이 10~12 논리px. 색은 군대 4색 (결정 3)
+	num.add_theme_color_override("font_outline_color", Color("1c1f28"))
+	num.add_theme_constant_override("outline_size", 4)  # ♦ 금색이 상아 바탕에서 묻혀 외곽선만 추가 (결정 49)
+	num.position = Vector2(4, 3) * S
+	num.size = Vector2(26, 13) * S
+	num.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var small := _icon("ui_all_suits_7x7", 0, 7)  # 작은 문양 (4,17)
+	small.position = Vector2(4, 17) * S
+	var big := _icon("ui_all_suits_7x7", 0, 7)  # 큰 문양 (16,26) — J·Q·K 자리 대신 (ui-spec 3장)
+	big.position = Vector2(16, 26) * S
+	var role := UI.label("", 15, Color("2c303c"))  # 병과 (프로토타입에 있던 정보, 카드 아래)
+	role.position = Vector2(2, 36) * S
+	role.size = Vector2(36, 7) * S
+	var edge := Panel.new()  # 상태 테두리: 확정·교체·족보 (ui-spec 3장)
+	edge.set_anchors_preset(PRESET_FULL_RECT)
+	edge.mouse_filter = MOUSE_FILTER_IGNORE
+	for n in [num, small, big, role, edge]:
+		box.add_child(n)
+	card_boxes.append(box)
+	card_lbls.append([num, small, big, role, edge])
+	return box
+
+
+## 아이콘 한 장 (논리 fw×fh → 화면 ×3)
+func _icon(name: String, frame: int, fw: int, fh := 0) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = UI.icon3(name, frame, fw, fh)
+	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	r.mouse_filter = MOUSE_FILTER_IGNORE
+	r.size_flags_vertical = SIZE_SHRINK_CENTER
+	return r
+
+
 func _left(text: String, fs: int, color := UI.TEXT) -> Label:
 	var l := UI.label(text, fs, color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -973,19 +1053,23 @@ func _build_ui() -> void:
 	wall_lbl = _left("", 19, UI.GOLD)
 	round_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	hud.add_child(round_lbl)
-	for l in [chip_lbl, wall_lbl]:
-		l.custom_minimum_size.x = 82
+	for i in 2:  # HUD 아이콘 12×12 (ui_all_hud 1 칩 / 2 벽)
+		hud.add_child(_icon("ui_all_hud", i, 12))
+		var l: Label = [chip_lbl, wall_lbl][i]
+		l.custom_minimum_size.x = 56
 		hud.add_child(l)
-	var hb := Color("2a3042")
-	var bd := Color("555566")
-	for b in [UI.button("족보", func(): help.show(), hb, Color.WHITE, Vector2(66, 46), 21, 10, bd),
-			UI.button("⏸", _toggle_pause, hb, Color.WHITE, Vector2(56, 46), 22, 10, bd),
-			UI.button("⭯", _on_restart, hb, Color.WHITE, Vector2(56, 46), 22, 10, bd),
-			UI.button("", _toggle_speed, hb, Color.WHITE, Vector2(92, 46), 22, 10, bd)]:
+	# 족보·다시 시작은 아이콘만, 일시정지(▶/⏸ 두 상태)와 배속은 글자 (ui_all_hud 3 족보 / 5 다시 시작)
+	for spec in [["", 2, func(): help.show(), 56], ["⏸", -1, _toggle_pause, 56],
+			["", 4, _on_restart, 56], ["", -1, _toggle_speed, 92]]:
+		var b := UI.button(spec[0], spec[2], UI.BTN, UI.TEXT, Vector2(spec[3], 46), 20)
+		UI.skin(b, "normal", Color("efe6cf"), Vector2(6, 4))
+		if spec[1] >= 0:
+			b.icon = UI.icon3("ui_all_hud", spec[1], 12)
+			b.expand_icon = false
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
 		hud.add_child(b)
-	pause_btn = hud.get_child(4)
-	speed_btn = hud.get_child(6)
+	pause_btn = hud.get_child(6)
+	speed_btn = hud.get_child(8)
 
 	# ---- 전장 ----
 	field = Control.new()
@@ -997,7 +1081,7 @@ func _build_ui() -> void:
 
 	# ---- 아래 패널 ----
 	var panel := VBoxContainer.new()
-	panel.add_theme_constant_override("separation", 4)
+	panel.add_theme_constant_override("separation", 3)
 	_place(panel, Vector2(14, PANEL_Y), Vector2(692, PANEL_H))
 	# 줌 +/− 는 전장 밖(패널 첫 줄 오른쪽)에 둔다 — 전장 칸을 가리지 않게
 	var zrow := _hbox(6)
@@ -1005,22 +1089,24 @@ func _build_ui() -> void:
 	sel_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	sel_lbl.size_flags_vertical = SIZE_SHRINK_CENTER
 	zrow.add_child(sel_lbl)
-	var zc := Color(0.157, 0.188, 0.275, 0.85)
 	for spec in [["−", -1], ["+", 1]]:
-		var zb := UI.button(spec[0], func(): _zoom_step(VIEW / 2, spec[1]), zc, Color.WHITE, Vector2(52, 38), 20, 10,
-			Color("555566"))
+		var zb := UI.button(spec[0], func(): _zoom_step(VIEW / 2, spec[1]), UI.BTN, UI.TEXT, Vector2(52, 38), 20)
+		UI.skin(zb, "normal", Color("efe6cf"), Vector2(6, 4))
 		zb.size_flags_vertical = SIZE_SHRINK_CENTER
 		zrow.add_child(zb)
 	panel.add_child(zrow)
 	var tray_scroll := ScrollContainer.new()
-	tray_scroll.custom_minimum_size.y = 46
+	tray_scroll.custom_minimum_size.y = 48
 	tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tray = _hbox(8, 46)
+	tray = _hbox(8, 48)
 	tray_scroll.add_child(tray)
 	panel.add_child(tray_scroll)
 	var ups := _hbox(8, 54)
 	for s in B.ROLES:
 		var b := UI.button("", upgrade.bind(s), B.ROLE_COL[s], UI.ink(B.ROLE_COL[s]), Vector2(0, 54), 18)
+		UI.skin(b, "normal", Color("efe6cf"), Vector2(8, 4))  # 글자는 상아, 병과 구분은 아이콘이 맡음 (결정 49)
+		b.icon = UI.icon3("ui_all_role12", B.ROLES.find(s), 12)
+		b.expand_icon = false
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		up_btns[s] = b
 		ups.add_child(b)
@@ -1028,13 +1114,15 @@ func _build_ui() -> void:
 	var btns := _hbox(10, 54)
 	card_btn = UI.button("", func(): card_open = true; render(), UI.RED, Color.WHITE, Vector2(0, 54), 23)
 	go_btn = UI.button("", start_wave, UI.GREEN, Color("110022"), Vector2(0, 54), 23)
+	UI.skin(card_btn, "danger")
+	UI.skin(go_btn, "go")
 	for b in [card_btn, go_btn]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		btns.add_child(b)
 	panel.add_child(btns)
 
 	# ---- 카드 뽑기 미니창 ----
-	card_win = _panel(Color("1b2132"), 20, UI.GOLD, 3)
+	card_win = _panel9("card")
 	_place(card_win, Vector2(12, 200), Vector2(696, 0))
 	var cw := VBoxContainer.new()
 	cw.add_theme_constant_override("separation", 10)
@@ -1046,7 +1134,9 @@ func _build_ui() -> void:
 	timer_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(cw_title)
 	head.add_child(timer_lbl)
-	head.add_child(UI.button("맵 보기 ▾", func(): card_open = false; render(), Color("3a4258"), Color.WHITE, Vector2(0, 44), 20, 10))
+	var mapb := UI.button("맵 보기 ▾", func(): card_open = false; render(), UI.BTN, Color.WHITE, Vector2(0, 44), 20)
+	UI.skin(mapb, "normal")
+	head.add_child(mapb)
 	cw.add_child(head)
 	hand_lbl = UI.label("", 24, Color("7fdbff"))
 	hand_lbl.custom_minimum_size.y = 34
@@ -1055,35 +1145,29 @@ func _build_ui() -> void:
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in B.HAND_SIZE:
 		var slot := VBoxContainer.new()
-		slot.custom_minimum_size.x = 124
+		slot.custom_minimum_size.x = 120  # 카드 40 논리px × 3
 		slot.add_theme_constant_override("separation", 8)
-		var top := UI.button("확정", card_act.bind(i, false), Color("4a7c59"), Color.WHITE, Vector2(0, 62), 24)
-		var bot := UI.button("교체", card_act.bind(i, true), Color("3d5a80"), Color.WHITE, Vector2(0, 62), 24)
-		var box := PanelContainer.new()
-		box.custom_minimum_size.y = 130
-		var col := VBoxContainer.new()
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.add_theme_constant_override("separation", 0)
-		var lbls := [UI.label("", 40), UI.label("", 32), UI.label("", 15)]
-		for l in lbls:
-			col.add_child(l)
-		box.add_child(col)
-		for n in [top, box, bot]:
-			slot.add_child(n)
+		var top := UI.button("확정", card_act.bind(i, false), Color("4a7c59"), Color.WHITE, Vector2(0, 56), 22)
+		var bot := UI.button("교체", card_act.bind(i, true), Color("3d5a80"), Color.WHITE, Vector2(0, 56), 22)
+		UI.skin(top, "go", Color("efe6cf"), Vector2(4, 4))
+		UI.skin(bot, "normal", Color("efe6cf"), Vector2(4, 4))
+		slot.add_child(top)
+		slot.add_child(_card_face(i))
+		slot.add_child(bot)
 		top_btns.append(top)
 		bot_btns.append(bot)
-		card_boxes.append(box)
-		card_lbls.append(lbls)
 		cards.add_child(slot)
 	cw.add_child(cards)
 	var cwb := _hbox(10, 60)
 	all_btn = UI.button("남은 카드 전부교체", swap_all, UI.BTN, Color.WHITE, Vector2(0, 60), 23)
 	sum_btn = UI.button("소환하기", summon, UI.RED, Color.WHITE, Vector2(0, 60), 23)
+	UI.skin(all_btn, "normal")
+	UI.skin(sum_btn, "danger")
 	for b in [all_btn, sum_btn]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		cwb.add_child(b)
 	cw.add_child(cwb)
-	var odds_box := _panel(Color("141a28"), 12, Color.TRANSPARENT, 0, Vector2(14, 10))
+	var odds_box := _panel9("card", Vector2(14, 10))
 	var grid_c := GridContainer.new()
 	grid_c.columns = 2
 	grid_c.add_theme_constant_override("h_separation", 14)
@@ -1108,7 +1192,7 @@ func _build_ui() -> void:
 	cw.add_child(hint)
 
 	# ---- 판매 바 ----
-	act_bar = _panel(Color(0.078, 0.094, 0.141, 0.95), 14, Color("444455"), 2, Vector2(12, 0))
+	act_bar = _panel9("sell", Vector2(18, 6))
 	_place(act_bar, Vector2(12, PANEL_Y - 78), Vector2(696, 76))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
 	var ab := _hbox(10)
 	act_txt = RichTextLabel.new()
@@ -1123,6 +1207,8 @@ func _build_ui() -> void:
 	act_txt.mouse_filter = MOUSE_FILTER_IGNORE
 	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(0, 56), 21)
 	var close := UI.button("닫기", func(): sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(0, 56), 21)
+	UI.skin(act_sell, "danger")
+	UI.skin(close, "normal")
 	for n in [act_txt, act_sell, close]:
 		if n is Button:
 			n.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -1145,6 +1231,7 @@ func _build_ui() -> void:
 	body.size = Vector2(676, 1170)
 	help.add_child(body)
 	var hc := UI.button("닫기", func(): help.hide(), UI.GREEN, Color("111111"), Vector2(110, 52), 22)
+	UI.skin(hc, "go")
 	hc.position = Vector2(588, 20)
 	help.add_child(hc)
 
@@ -1162,8 +1249,9 @@ func _build_ui() -> void:
 	over_sub = UI.label("", 28)
 	oc.add_child(over_lbl)
 	oc.add_child(over_sub)
-	for b in [UI.button("다시 하기", _restart_now, UI.GREEN, Color("111111"), Vector2(300, 76), 30, 14),
-			UI.button("시작 화면으로", Game.goto_menu, UI.BTN, Color.WHITE, Vector2(300, 76), 30, 14)]:
+	for spec in [["다시 하기", _restart_now, "go"], ["시작 화면으로", Game.goto_menu, "normal"]]:
+		var b := UI.button(spec[0], spec[1], UI.BTN, Color.WHITE, Vector2(300, 76), 30)
+		UI.skin(b, spec[2])
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		oc.add_child(b)
 
@@ -1172,9 +1260,11 @@ func _build_ui() -> void:
 	restart_dim = m[0]
 	var note := _left("지금 판은 저장되지 않아요.", 20, UI.SUB)
 	m[1].add_child(note)
-	for spec in [["처음부터 다시 시작", _restart_now, UI.RED], ["시작 화면으로", Game.goto_menu, UI.BTN],
-			["계속하기", _restart_cancel, UI.BTN]]:
-		m[1].add_child(UI.button(spec[0], spec[1], spec[2], Color.WHITE, Vector2(0, 76), 26, 14))
+	for spec in [["처음부터 다시 시작", _restart_now, "danger"], ["시작 화면으로", Game.goto_menu, "normal"],
+			["계속하기", _restart_cancel, "normal"]]:
+		var b := UI.button(spec[0], spec[1], UI.BTN, Color.WHITE, Vector2(0, 76), 26)
+		UI.skin(b, spec[2])
+		m[1].add_child(b)
 
 
 func _help_bbcode() -> String:

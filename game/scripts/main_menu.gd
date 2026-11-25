@@ -9,65 +9,71 @@ var quit_dim: Control
 
 func _ready() -> void:
 	theme = UI.theme()
+	# 배경 240×427 1배 원본을 ×3 (= 720×1281, 맨 아래 1px은 화면에서 잘림 — 결정 20)
 	var bg := TextureRect.new()
-	var grad := GradientTexture2D.new()
-	grad.gradient = Gradient.new()
-	grad.gradient.set_color(0, Color("2b3550"))
-	grad.gradient.set_color(1, Color("0b0d12"))
-	grad.fill = GradientTexture2D.FILL_RADIAL
-	grad.fill_from = Vector2(0.5, 0.3)
-	grad.fill_to = Vector2(0.5 + 0.7 * 0.94, 0.3)  # 반지름 = 대각선 70%
-	bg.texture = grad
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # 그라데이션은 Nearest 면 계단이 생김
+	bg.texture = UI.tex3("ui_all_startbg")
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
-
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	col.offset_top = 230
-	col.alignment = BoxContainer.ALIGNMENT_BEGIN
-	col.add_theme_constant_override("separation", 26)
-	add_child(col)
-	var suits := HBoxContainer.new()
-	suits.alignment = BoxContainer.ALIGNMENT_CENTER
-	suits.add_theme_constant_override("separation", 18)
-	for s in Balance.SUITS:
-		suits.add_child(UI.label(s, 46, Balance.SUIT_COL[s]))
-	col.add_child(suits)
-	var title := UI.label("포커디펜스", 84, UI.GOLD)
-	title.add_theme_color_override("font_shadow_color", Color("6b4e00"))
-	title.add_theme_constant_override("shadow_offset_x", 0)
-	title.add_theme_constant_override("shadow_offset_y", 6)
-	col.add_child(title)
-	var sub := UI.label("네 왕의 카드 전쟁 (가제)", 24, UI.SUB)
-	sub.custom_minimum_size.y = 24 + 60
-	sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	col.add_child(sub)
-	var menu := [["시작", Game.play, UI.GREEN, Color("110022")]]
+	# 배치는 style-guide-v2 6장 / ui-spec 4장 표 (논리 y × 3)
+	var medals := HBoxContainer.new()
+	medals.add_theme_constant_override("separation", 6 * UI.UI_SCALE)
+	medals.alignment = BoxContainer.ALIGNMENT_CENTER
+	medals.position = Vector2(0, 50 * UI.UI_SCALE)
+	medals.size = Vector2(240 * UI.UI_SCALE, 12 * UI.UI_SCALE)
+	for i in Balance.SUITS.size():
+		var m := TextureRect.new()
+		m.texture = UI.icon3("ui_all_medal", i, 12)
+		medals.add_child(m)
+	add_child(medals)
+	var logo := TextureRect.new()  # 로고 틀 200×54 (게임 이름 미정이라 글자는 아래 Label, 결정 47)
+	logo.texture = UI.tex3("ui_all_logo_frame")
+	logo.position = Vector2(20, 76) * UI.UI_SCALE
+	add_child(logo)
+	var title := UI.label("포커디펜스", 72, UI.GOLD)
+	title.position = Vector2(20, 86) * UI.UI_SCALE
+	title.size = Vector2(200, 34) * UI.UI_SCALE
+	title.add_theme_color_override("font_outline_color", Color("1c1f28"))
+	title.add_theme_constant_override("outline_size", 8)
+	add_child(title)
+	var sub := UI.label("네 왕의 카드 전쟁 (가제)", 24, Color("efe6cf"))
+	sub.position = Vector2(20, 134) * UI.UI_SCALE
+	sub.size = Vector2(200, 14) * UI.UI_SCALE
+	add_child(sub)
+	var menu := [["시작", Game.play, "go"]]
 	if SaveData.has_run():  # 이어하기: 저장된 판이 있을 때만 (백로그 6번)
-		menu.append(["이어하기 (R%d)" % int(SaveData.data.run.get("round", 1)),
-			func(): Game.play(true), UI.GOLD, Color("222222")])
-	menu.append(["설정", _open_setting, UI.BTN, Color.WHITE])
-	menu.append(["종료", _quit, UI.BTN, Color.WHITE])
-	for spec in menu:
-		var b := UI.button(spec[0], spec[1], spec[2], spec[3], Vector2(380, 96), 36, 20)
-		b.size_flags_horizontal = SIZE_SHRINK_CENTER
-		col.add_child(b)
+		menu.append(["이어하기 (R%d)" % int(SaveData.data.run.get("round", 1)), func(): Game.play(true), "danger"])
+	menu.append(["설정", _open_setting, "normal"])
+	menu.append(["종료", _quit, "normal"])
+	for i in menu.size():  # 버튼 128×32 논리px, y 186 부터 44 간격 (3개면 186/230/274 = 표 그대로)
+		var spec: Array = menu[i]
+		var b := UI.button(spec[0], spec[1], UI.BTN, Color("efe6cf"), Vector2(128, 32) * UI.UI_SCALE, 34)
+		UI.skin(b, spec[2], Color("efe6cf"))
+		b.position = Vector2(56, 186 + i * 44) * UI.UI_SCALE
+		add_child(b)
+	var ver := UI.label("v0.1", 18, Color("6b7385"))
+	ver.position = Vector2(20, 410) * UI.UI_SCALE
+	ver.size = Vector2(200, 10) * UI.UI_SCALE
+	add_child(ver)
 
 	var m := UI.modal(self, "설정")
 	setting_dim = m[0]
-	speed_btn = UI.button("", _toggle_speed, UI.BTN, Color.WHITE, Vector2(150, 56))
-	confirm_btn = UI.button("", _toggle_confirm, UI.BTN, Color.WHITE, Vector2(150, 56))
+	speed_btn = UI.button("", _toggle_speed, UI.BTN, Color("efe6cf"), Vector2(150, 56))
+	confirm_btn = UI.button("", _toggle_confirm, UI.BTN, Color("efe6cf"), Vector2(150, 56))
+	UI.skin(speed_btn)
+	UI.skin(confirm_btn)
 	m[1].add_child(UI.row("시작 배속", speed_btn))
 	m[1].add_child(UI.row("다시 시작 확인 창", confirm_btn))
 	m[1].add_child(_note("효과음·배경음·진동은 준비 중이에요.", 18))
-	m[1].add_child(UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color.WHITE, Vector2(0, 76), 26, 14))
+	var sc := UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(sc)
+	m[1].add_child(sc)
 
 	m = UI.modal(self, "종료")
 	quit_dim = m[0]
 	m[1].add_child(_note("웹 버전에서는 창(탭)을 닫아 주세요.", 21))
-	m[1].add_child(UI.button("확인", func(): quit_dim.hide(), UI.BTN, Color.WHITE, Vector2(0, 76), 26, 14))
+	var qc := UI.button("확인", func(): quit_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(qc)
+	m[1].add_child(qc)
 	_sync()
 
 

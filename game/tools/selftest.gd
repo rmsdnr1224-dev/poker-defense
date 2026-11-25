@@ -10,6 +10,7 @@ func _initialize() -> void:
 	# 오토로드는 --script 로 돌리는 스크립트에서 전역 이름으로 안 보여 노드로 가져온다
 	var sd := root.get_node("SaveData")
 	var backup = sd.data.run.duplicate(true) if sd.has_run() else {}  # 검사가 실제 저장을 지우지 않게
+	fails += _assets()
 	fails += _save_resume(sd, root.get_node("Game"))
 	fails += _smoke()
 	if backup.is_empty():
@@ -44,6 +45,49 @@ func _hands() -> int:
 				print("FAIL ", c, " -> ", res, " kv=", kv, " unit=", u)
 		per_rank[res[0]] = per_rank.get(res[0], 0) + 1
 	print("hand cases: %d, per rank: %s" % [cases.size(), per_rank])
+	return fails
+
+
+## A6: 코드가 쓰는 에셋이 모두 있고 규격(프레임 크기 × 프레임 수)이 맞는지 (docs/art/ui-spec.md, style-guide-v2 1-3)
+## 이름이 틀리거나 프레임 수가 달라지면 화면에서만 티가 나므로 여기서 잡는다
+func _assets() -> int:
+	var want := [["enemy_all_soldier_walk", 16, 16, 2], ["map_all_floor", 30, 30, 3], ["map_all_road", 60, 30, 1],
+		["fx_all_rank_base", 28, 8, 10], ["fx_all_sparkle", 5, 5, 4], ["fx_all_slash", 16, 16, 4],
+		["fx_all_arrow", 8, 3, 1], ["fx_all_magic_ring", 52, 52, 5], ["fx_all_chip_shard", 3, 3, 4],
+		["fx_all_burst", 64, 64, 4], ["card_all_front", 40, 44, 1], ["card_all_back", 40, 44, 1],
+		["ui_all_hud", 12, 12, 6], ["ui_all_role8", 8, 8, 3], ["ui_all_role12", 12, 12, 3],
+		["ui_all_medal", 12, 12, 4], ["ui_all_suits_5x5", 5, 5, 4], ["ui_all_suits_7x7", 7, 7, 4],
+		["ui_all_boss_ribbon", 200, 28, 1], ["ui_all_startbg", 240, 427, 1], ["ui_all_logo_frame", 200, 54, 1],
+		["ui_all_appicon", 24, 24, 1]]
+	for k in ["normal", "press", "go", "danger"]:
+		want.append(["ui_all_btn_" + k, 16, 16, 1])
+	for k in ["card", "confirm", "sell"]:
+		want.append(["ui_all_panel_" + k, 24, 24, 1])
+	for i in 4:
+		var suit: String = Balance.SUITS[i]
+		var en: String = Balance.SUIT_EN[suit]
+		want.append(["ui_%s_%s_face" % [en, Balance.BOSS_EN[suit]], 32, 32, 1])
+		for role in Balance.ROLES:
+			var r: String = Balance.ROLE_EN[role]
+			want.append(["unit_%s_%s_idle" % [en, r], 24, 24, 2])
+			want.append(["unit_%s_%s_attack" % [en, r], 24, 24, 2])
+			want.append(["ui_%s_%s_mini" % [en, r], 16, 16, 1])
+		for tag in ["walk", "attack"]:  # 숙적 태그는 walk+attack 만 (결정 45)
+			want.append(["boss_%s_%s_%s" % [en, Balance.BOSS_EN[suit], tag], 48, 48, 2])
+	for i in 4:
+		want.append(["wall_all_chips_%d" % (i + 1), 240, 20, 1])
+	var fails := 0
+	for w in want:
+		var path: String = UI.asset_path(w[0])
+		var t = load(path) if ResourceLoader.exists(path) else null
+		if t == null:
+			fails += 1
+			print("FAIL 에셋 없음: ", path)
+		elif t.get_width() != w[1] * w[3] or t.get_height() != w[2]:
+			fails += 1
+			print("FAIL 에셋 규격: %s = %d×%d (기대 %d×%d, %d프레임)" % [
+				w[0], t.get_width(), t.get_height(), w[1] * w[3], w[2], w[3]])
+	print("에셋 검사: %d개, %s" % [want.size(), "OK" if fails == 0 else "실패 %d" % fails])
 	return fails
 
 
