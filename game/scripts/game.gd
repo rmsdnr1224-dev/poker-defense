@@ -765,8 +765,8 @@ func _draw_field() -> void:
 		_text(VIEW / 2, toast.text, 64 if toast.big else 38, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
 	if paused:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0, 0, 0, 0.35))
-		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE)
-		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE)
+		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE, 8)
+		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE, 5)
 
 
 ## 숙적 등장 리본 200×28 + 초상 32×32. 좌표는 docs/art/ui-spec.md 5장 표 그대로 (논리 px × 3)

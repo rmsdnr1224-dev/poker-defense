@@ -5,6 +5,7 @@ var speed_btn: Button
 var confirm_btn: Button
 var setting_dim: Control
 var quit_dim: Control
+var credits_dim: Control
 
 
 func _ready() -> void:
@@ -64,9 +65,25 @@ func _ready() -> void:
 	m[1].add_child(UI.row("시작 배속", speed_btn))
 	m[1].add_child(UI.row("다시 시작 확인 창", confirm_btn))
 	m[1].add_child(_note("효과음·배경음·진동은 준비 중이에요.", 18))
+	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(cr)
+	m[1].add_child(cr)
 	var sc := UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	UI.skin(sc)
 	m[1].add_child(sc)
+
+	m = UI.modal(self, "크레딧")
+	credits_dim = m[0]
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 700
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var cl := _note(FileAccess.get_file_as_string("res://assets/credits.txt"), 20)
+	cl.custom_minimum_size.x = 500
+	scroll.add_child(cl)
+	m[1].add_child(scroll)
+	var cc := UI.button("닫기", func(): credits_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	UI.skin(cc)
+	m[1].add_child(cc)
 
 	m = UI.modal(self, "종료")
 	quit_dim = m[0]
