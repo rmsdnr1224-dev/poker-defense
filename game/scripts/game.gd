@@ -458,7 +458,7 @@ func on_field(w: Vector2) -> void:
 		elif sel_u != NONE:  # 배치된 유닛끼리 자리 바꾸기
 			grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
 			grid[sel_u.y][sel_u.x] = cell
-			sel_u = c
+			sel_u = NONE  # 옮기고 나면 선택 해제 (바로 다음 유닛을 고를 수 있게)
 			Sfx.play("place")
 		elif sel_p_pick and sel_p >= 0 and sel_p < pending.size():  # 대기 줄에서 고른 유닛을 놓고, 원래 유닛은 대기열로
 			grid[c.y][c.x] = _placed(pending[sel_p], c)
@@ -480,7 +480,7 @@ func on_field(w: Vector2) -> void:
 		grid[c.y][c.x] = grid[sel_u.y][sel_u.x]
 		grid[sel_u.y][sel_u.x] = null
 		Sfx.play("place")
-		sel_u = c
+		sel_u = NONE  # 옮기고 나면 선택 해제
 		render()
 
 
