@@ -23,3 +23,5 @@
 - 수익 모델 (광고 SDK·결제) / 게임 이름 / 스팀(PC 가로 화면) 출시 여부 / 출시 일정
 
 ## 제안
+- 소리·음악 파일 확보 — 막힘(다운로드 차단: kenney.nl 403, 변환 도구 없음). 근욱 님 다운로드 요청: kenney.nl의 Casino Audio·Impact Sounds·Interface Sounds zip(CC0)을 `assets_src/external/kenney.nl/`에 넣어 주기. wav 그대로 사용 가능(Godot가 읽음). 받으면 아트 쪽이 골라 `game/assets/sfx/`에 복사·credits 기록.
+- 배경음 후보(opengameart, 검색 요약 기준, 받기 전 각 페이지 라이선스 재확인): 시작 화면 = [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale)(RandomMind, CC0, 루프 wav) / 전투 = [Medieval: King's Feast](https://opengameart.org/content/medieval-kings-feast)(CC0, 루프) 또는 [Medieval fair [Loop]](https://opengameart.org/content/medieval-fair-loop)(Woli34, CC0). 예비: [Market Day](https://opengameart.org/content/medieval-market-day)(CC0), [Dragon Tail Tavern](https://opengameart.org/content/dragon-tail-tavern)(CC BY 4.0, 출처 표기 필요). 카지노풍은 못 찾음.
