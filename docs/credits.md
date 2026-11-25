@@ -5,3 +5,5 @@
 
 
 효과음 `game/assets/sfx/*.wav` 은 외부 에셋이 아니라 자체 합성입니다 (`art/build_sfx.py`, 저작권 없음).
+
+배경음 `game/assets/bgm/*.wav` 도 자체 합성입니다 (`art/build_bgm.py`, 저작권 없음).

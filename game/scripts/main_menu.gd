@@ -15,6 +15,7 @@ var stats_lbl: Label
 
 func _ready() -> void:
 	theme = UI.theme()
+	Bgm.play("menu")
 	# 배경 240×427 1배 원본을 ×3 (= 720×1281, 맨 아래 1px은 화면에서 잘림 — 결정 20)
 	var bg := TextureRect.new()
 	bg.texture = UI.tex3("ui_all_startbg")
@@ -167,6 +168,8 @@ func _toggle(key: String) -> void:
 	SaveData.data[key] = not SaveData.data[key]
 	SaveData.save()
 	_sync()
+	if key == "bgm":
+		Bgm.refresh()
 
 
 func _toggle_confirm() -> void:

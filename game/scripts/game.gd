@@ -115,6 +115,7 @@ func _ready() -> void:
 	theme = UI.theme()
 	font = ThemeDB.fallback_font
 	_build_ui()
+	Bgm.play("battle")
 	_clamp_cam()
 	var run: Dictionary = SaveData.data.run if Game.resume_run and SaveData.has_run() else {}
 	Game.resume_run = false
