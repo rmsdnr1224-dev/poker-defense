@@ -9,7 +9,7 @@ var _player: AudioStreamPlayer
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
-	_player.volume_db = -18.0
+	_player.volume_db = -12.0  # 효과음보다는 조용하게, 다만 폰에서 들리게
 	add_child(_player)
 
 

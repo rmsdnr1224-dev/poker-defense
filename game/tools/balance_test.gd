@@ -20,23 +20,27 @@ const GOAL := "클리어 2~3% / 39통과 25~30% / (스트레이트 이상 0장) 
 func _initialize() -> void:
 	var games := 100  # 기본 100판 (판당 약 11초). 더 보려면 --games 300
 	var sd := 20261124
+	var smart := false  # --bot smart: 자리가 꽉 찼을 때 약한 유닛을 팔고 새 유닛을 넣는다
 	var argv := OS.get_cmdline_user_args()
 	for i in argv.size():
 		if argv[i] == "--games" and i + 1 < argv.size():
 			games = int(argv[i + 1])
 		elif argv[i] == "--seed" and i + 1 < argv.size():
 			sd = int(argv[i + 1])
+		elif argv[i] == "--bot" and i + 1 < argv.size():
+			smart = argv[i + 1] == "smart"
 	await process_frame  # 오토로드·씬 _ready 가 돈 뒤
 	seed(sd)  # 재현 가능: 같은 시드 = 같은 결과
 	print("밸런스 회귀 테스트: %d판, 시드 %d" % [games, sd])
-	print("봇: 페어 유지 · 4장 플러시/스트레이트 노림 · 노페어 판매(유닛 %d기 초과) · 전투력 비중 업그레이드" % SELL_KEEP)
+	print("봇: 페어 유지 · 4장 플러시/스트레이트 노림 · 노페어 판매(유닛 %d기 초과) · 전투력 비중 업그레이드%s" % [
+		SELL_KEEP, " · [smart] 자리 없으면 약한 유닛과 교체" if smart else ""])
 	var t0 := Time.get_ticks_msec()
 	var g = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
 	g.autosave = false  # 봇 300판 × 라운드마다 저장 파일을 쓰지 않게 (이어하기 저장도 건드리지 않음)
 	var runs := []
 	for n in games:
-		runs.append(_play(g))
+		runs.append(_play(g, smart))
 		if (n + 1) % PROGRESS == 0 and n + 1 < games:  # 300판은 오래 걸려서 중간 경과를 찍는다
 			print("  ...%d/%d판, %d통과 %.1f%% (경과 %.0f초)" % [
 				n + 1, games, CHECKS[-1], _rate(runs, CHECKS[-1]), (Time.get_ticks_msec() - t0) / 1000.0])
@@ -46,11 +50,13 @@ func _initialize() -> void:
 
 
 ## 한 판. 반환: {"round", "win", "big"} (big = 소환한 스트레이트 이상 유닛 수)
-func _play(g) -> Dictionary:
+func _play(g, smart := false) -> Dictionary:
 	g.new_game()
 	g.speed = 2  # new_game 이 저장값으로 되돌리므로 여기서. 같은 FIXED_DT 를 두 번 도는 것이라
 	# 결과는 1배속과 같고 시뮬만 빨라짐 (결정 22)
 	var big := 0
+	var waste := 0  # 자리가 없어 자동 판매된 소환 유닛 수
+	var waste_big := 0  # 그 중 스트레이트 이상
 	for frame in FRAME_CAP:
 		if g.phase == "over":
 			break
@@ -60,9 +66,17 @@ func _play(g) -> Dictionary:
 			_cards(g)
 			if g.pending and g.pending[0].rank >= B.EDGE_FROM:
 				big += 1
+			if smart:
+				_make_room(g)
+			var room := _empty_count(g)  # 자동 배치는 pending 앞에서부터 → 뒤쪽이 팔린다
+			for k in range(room, g.pending.size()):
+				waste += 1
+				if g.pending[k].rank >= B.EDGE_FROM:
+					waste_big += 1
 			g.start_wave()
 		g.step(g.FIXED_DT)
-	return {"round": g.round_no, "win": g.phase == "over" and g.wall > 0, "big": big}
+	return {"round": g.round_no, "win": g.phase == "over" and g.wall > 0, "big": big,
+		"waste": waste, "waste_big": waste_big}
 
 
 # ---------- 봇 ----------
@@ -106,6 +120,35 @@ func _straight_draw(hand: Array) -> Array:
 			if uniq.size() == 4 and uniq.max() - uniq.min() <= DRAW_SPAN:
 				return idx
 	return []  # 노려 볼 게 없으면 전부 교체
+
+
+func _empty_count(g) -> int:
+	var n := 0
+	for row in g.grid:
+		for u in row:
+			if u == null:
+				n += 1
+	return n
+
+
+## [smart] 자리가 없으면, 새 유닛보다 약한 배치 유닛을 약한 순서로 팔아 자리를 만든다
+func _make_room(g) -> void:
+	for p in g.pending:
+		if _empty_count(g) > 0:
+			return
+		var worst = null
+		var worst_rank := 99
+		for y in B.ROWS:
+			for x in B.COLS:
+				var u = g.grid[y][x]
+				if u != null and u.rank < worst_rank:
+					worst_rank = u.rank
+					worst = Vector2i(x, y)
+		if worst == null or worst_rank >= p.rank:
+			return  # 배치된 유닛이 모두 새 유닛보다 세면 그대로 둔다
+		g.sel_u = worst
+		g.sell_selected()
+		g.sel_u = g.NONE
 
 
 ## 유닛이 넉넉할 때만 노페어를 팔아 업그레이드 칩으로 돌린다
@@ -184,6 +227,13 @@ func _report(runs: Array, ms: int) -> void:
 	for x in runs:
 		bigs += x.big
 	print("판당 스트레이트 이상 유닛 평균 %.2f기" % (bigs / float(maxi(1, runs.size()))))
+	var w := 0
+	var wb := 0
+	for x in runs:
+		w += x.waste
+		wb += x.waste_big
+	print("판당 자리 없어 자동 판매된 소환 평균 %.1f기 (그 중 스트레이트 이상 %.2f기)" % [
+		w / float(maxi(1, runs.size())), wb / float(maxi(1, runs.size()))])
 	print("목표치(총괄): " + GOAL)
 	print("걸린 시간 %.1f초" % (ms / 1000.0))
 	print("BALANCE TEST DONE")

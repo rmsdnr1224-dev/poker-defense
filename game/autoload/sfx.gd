@@ -18,7 +18,7 @@ func play(name: String) -> void:
 		_cache[name] = load("res://assets/sfx/%s.wav" % name)
 	var p := AudioStreamPlayer.new()
 	p.stream = _cache[name]
-	p.volume_db = -6.0
+	p.volume_db = -2.0  # 폰에서 작게 들려서 올림 (wav 는 import 에서 normalize)
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	p.play()
