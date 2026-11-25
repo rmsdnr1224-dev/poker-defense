@@ -78,6 +78,8 @@ func _assets() -> int:
 			want.append(["boss_%s_%s_%s" % [en, Balance.BOSS_EN[suit], tag], 48, 48, 2])
 	for i in 4:
 		want.append(["wall_all_chips_%d" % (i + 1), 240, 20, 1])
+	for t in Balance.TAG:  # 등급 장식 덧그림 10종 (결정 61)
+		want.append(["rankmark_all_%s" % t.to_lower(), 24, 24, 1])
 	var fails := 0
 	for w in want:
 		var path: String = UI.asset_path(w[0])

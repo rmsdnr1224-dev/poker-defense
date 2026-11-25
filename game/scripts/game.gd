@@ -98,6 +98,7 @@ var go_btn: Button
 var act_bar: PanelContainer
 var act_pic: PanelContainer  # 초상화 받침 (테두리색 = 등급색)
 var act_face: TextureRect  # 초상화 24×24 ×3
+var act_mark: TextureRect  # 초상화 위 등급 장식
 var act_txt: RichTextLabel
 var act_btns: VBoxContainer  # 판매·닫기 (배치된 유닛일 때만)
 var act_sell: Button
@@ -821,6 +822,8 @@ func _draw_field() -> void:
 			var sheet := _unit_sheet(u)
 			var name := "unit_%s_%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], sheet[0]]
 			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
+			# 등급 장식 덧그림 (같은 피벗에 그대로 겹침, 노페어는 투명 — 결정 61)
+			_spr("rankmark_all_%s" % B.TAG[u.rank].to_lower(), o + Vector2(3, 3), 24, 24)
 			var edge := _edge_col(u.rank)
 			if edge.a > 0:  # 등급 테두리 — 논리 1px (셰이더 실루엣 테두리는 백로그 15번)
 				f.draw_rect(Rect2((o + Vector2(2, 2)) * S, Vector2(26, 26) * S), edge, false, S)
@@ -1028,6 +1031,7 @@ func _fill_act(u, placed: bool) -> void:
 	var rc: Color = B.RANK_COL[u.rank]
 	# 초상화: idle 시트(24×24 2프레임)의 첫 프레임만 ×3 = 72×72
 	act_face.texture = UI.icon3("unit_%s_%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]], 0, 24)
+	act_mark.texture = UI.tex3("rankmark_all_%s" % B.TAG[u.rank].to_lower())
 	var pb := UI.box(rc.darkened(0.6), 0, rc, 3)  # 등급색 테두리로 등급이 보이게
 	pb.set_content_margin_all(4)
 	act_pic.add_theme_stylebox_override("panel", pb)
@@ -1329,6 +1333,11 @@ func _build_ui() -> void:
 	act_face.custom_minimum_size = Vector2(72, 72)
 	act_face.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	act_face.mouse_filter = MOUSE_FILTER_IGNORE
+	act_mark = TextureRect.new()  # 초상화 위에 등급 장식을 같은 크기로 겹친다
+	act_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	act_mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	act_mark.mouse_filter = MOUSE_FILTER_IGNORE
+	act_face.add_child(act_mark)
 	act_pic.add_child(act_face)
 	act_txt = RichTextLabel.new()
 	act_txt.bbcode_enabled = true

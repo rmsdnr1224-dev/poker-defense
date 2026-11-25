@@ -13,7 +13,7 @@ const DARK := Color("112200")
 
 const UI_SCALE := 3  # UI 는 줌이 없어 배율 고정 ×3 (논리 240×427 × 3 = 720×1281)
 ## 에셋 폴더 규칙 (docs/art/pixel-symbols.md 2장)
-const TEX_DIR := {"unit": "units", "enemy": "enemies", "boss": "bosses", "fx": "fx", "map": "map",
+const TEX_DIR := {"unit": "units", "rankmark": "units", "enemy": "enemies", "boss": "bosses", "fx": "fx", "map": "map",
 	"wall": "map", "ui": "ui", "card": "cards"}
 
 static var _theme: Theme
