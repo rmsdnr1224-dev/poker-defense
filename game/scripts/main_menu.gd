@@ -5,6 +5,8 @@ var speed_btn: Button
 var confirm_btn: Button
 var setting_dim: Control
 var quit_dim: Control
+var sfx_btn: Button
+var bgm_btn: Button
 var credits_dim: Control
 
 
@@ -64,7 +66,12 @@ func _ready() -> void:
 	UI.skin(confirm_btn)
 	m[1].add_child(UI.row("시작 배속", speed_btn))
 	m[1].add_child(UI.row("다시 시작 확인 창", confirm_btn))
-	m[1].add_child(_note("효과음·배경음·진동은 준비 중이에요.", 18))
+	sfx_btn = UI.button("", func(): _toggle("sfx"), UI.BTN, Color("efe6cf"), Vector2(150, 56))
+	bgm_btn = UI.button("", func(): _toggle("bgm"), UI.BTN, Color("efe6cf"), Vector2(150, 56))
+	UI.skin(sfx_btn)
+	UI.skin(bgm_btn)
+	m[1].add_child(UI.row("효과음", sfx_btn))
+	m[1].add_child(UI.row("배경음", bgm_btn))
 	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	UI.skin(cr)
 	m[1].add_child(cr)
@@ -112,6 +119,12 @@ func _toggle_speed() -> void:
 	_sync()
 
 
+func _toggle(key: String) -> void:
+	SaveData.data[key] = not SaveData.data[key]
+	SaveData.save()
+	_sync()
+
+
 func _toggle_confirm() -> void:
 	SaveData.data.confirm = not SaveData.data.confirm
 	SaveData.save()
@@ -121,6 +134,8 @@ func _toggle_confirm() -> void:
 func _sync() -> void:
 	speed_btn.text = "%d배속" % int(SaveData.data.speed)
 	confirm_btn.text = "켜짐" if SaveData.data.confirm else "꺼짐"
+	sfx_btn.text = "켜짐" if SaveData.data.sfx else "꺼짐"
+	bgm_btn.text = "켜짐" if SaveData.data.bgm else "꺼짐"
 
 
 ## 앱은 바로 종료. 웹은 스스로 창을 닫을 수 없어 안내만 (프로토타입과 같음)

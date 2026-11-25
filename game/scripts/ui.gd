@@ -109,6 +109,8 @@ static func button(text: String, on_press: Callable, bg := BTN, fg := Color.WHIT
 	b.add_theme_font_size_override("font_size", font_size)
 	paint(b, bg, fg, radius, border)
 	b.focus_mode = Control.FOCUS_NONE
+	# static func 안에서는 오토로드 이름을 못 쓰므로 런타임에 /root/Sfx 로 찾는다
+	b.pressed.connect(func(): b.get_node("/root/Sfx").play("btn"))
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
 	return b

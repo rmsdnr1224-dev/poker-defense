@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 SaveData="*res://autoload/save_data.gd"
 Game="*res://autoload/game.gd"
+Sfx="*res://autoload/sfx.gd"
 
 [display]
 

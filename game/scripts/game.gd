@@ -208,8 +208,10 @@ func card_act(i: int, swap: bool) -> void:
 		hand[i] = deck.pop_front()
 		card_st[i] = "swapped"
 		_pop(card_boxes[i])
+		Sfx.play("swap")
 	else:
 		card_st[i] = "kept"
+		Sfx.play("card")
 	render()
 
 
@@ -221,6 +223,7 @@ func swap_all() -> void:
 			hand[i] = deck.pop_front()
 			card_st[i] = "swapped"
 			_pop(card_boxes[i])
+	Sfx.play("swap")
 	render()
 
 
@@ -233,6 +236,7 @@ func summon() -> void:
 	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	sel_p = 0
 	card_open = false  # 소환하면 맵으로 돌아가서 배치
+	Sfx.play("big" if ev[0] >= B.BIG_HAND else "summon")
 	if ev[0] >= B.BIG_HAND:
 		flash = 1.2
 		show_toast(B.RANKS[ev[0]] + "!", ev[0])
@@ -282,6 +286,7 @@ func start_wave() -> void:
 	if sold:
 		show_toast("자리가 없어 %d기 자동 판매" % sold, 0)
 	elif B.BOSS.has(round_no):
+		Sfx.play("boss")
 		ribbon = {"t": B.RIBBON_SEC, "suits": B.BOSS[round_no].duplicate()}
 	sel_p = -1
 	phase = "wave"
@@ -297,6 +302,7 @@ func _placed(u: Dictionary) -> Dictionary:
 
 ## 이펙트 하나 추가 (kind = slash / arrow / ring / shard / burst)
 func _fx(kind: String, a: Vector2, b: Vector2, col: Color, dur: float) -> void:
+	Sfx.play({"slash": "slash", "arrow": "arrow", "ring": "magic", "shard": "hit"}.get(kind, ""))
 	fx.append({"kind": kind, "a": a, "b": b, "c": col, "t": dur, "dur": dur})
 
 
@@ -441,6 +447,7 @@ func _wave_step(dt: float) -> void:
 			e.y -= e.spd * dt
 		else:
 			wall -= e.atk * dt
+			Sfx.play("hit")  # 칩벽 피격 (sfx.gd GAP 으로 초당 1회 이하)
 			e.shard -= dt  # 벽 피격 칩 파편 (난수를 쓰지 않아 봇 테스트 결과가 달라지지 않는다)
 			if e.shard <= 0.0:
 				e.shard = B.SHARD_EVERY
@@ -507,6 +514,7 @@ func _wave_step(dt: float) -> void:
 
 func game_over(win: bool) -> void:
 	phase = "over"
+	Sfx.play("over")
 	if autosave:
 		SaveData.clear_run()  # 판이 끝나면 이어하기 저장 삭제
 	over_lbl.text = "52라운드 클리어!" if win else "칩벽이 무너졌어요"
