@@ -20,6 +20,10 @@
 12. [코딩] 덧그림 연결 — 완료(2026-11-26·아래 커밋). 전장 유닛 위 + 선택 초상화 위. 대기 줄 미니 아이콘(16×16)은 덧그림이 24×24라 그대로 두고 등급색 테두리로 구분
 13. [아트] 티어별 실루엣 — 완료(2026-11-26·아래 커밋). 공용 격자 12개에서 티어2·티어3 몸통 PNG 48장 + 미니 아이콘 24장. 티어1은 기존 그림 유지
 
+14. [코딩] 맵 굽은 S자 길 — 완료(2026-11-26·0bc7c73). 격자는 6칸 직사각형 유지, 줄마다 길 위치만 다르게(`SIDE_L`). `grid[y][x]` 쓰는 코드는 안 바뀜
+15. [코딩+아트] 전장 특수 칸 — 완료(2026-11-26·e38d592). 높은 지대 4칸 사거리 +1칸, 좁은 길목 4칸 피해 +20%, 바닥 타일 2종
+16. [코딩] 패 등급별 사거리 +10px·적 수 30→40 / 보스 15→20 — 완료(2026-11-26·아래 커밋)
+
 ## 총괄 담당 (팀은 하지 않음)
 - 밸런스 차이 조사: Godot 봇 클리어 1%·39 통과 10% vs 목표 2~3%·25~30% (결정 57)
 
@@ -29,3 +33,4 @@
 ## 제안
 - 효과음 품질 올리기(선택): 지금은 자체 합성이라 소리가 단순함. 더 좋게 하려면 kenney.nl의 Casino Audio·Impact Sounds·Interface Sounds zip(CC0)을 `assets_src/external/kenney.nl/`에 넣어 주시면 같은 이름(`btn·card·swap·summon·big·slash·arrow·magic·hit·boss·over`)으로 `game/assets/sfx/`에 덮어쓰고 credits에 기록하겠습니다.
 - 배경음 후보(opengameart, 검색 요약 기준, 받기 전 각 페이지 라이선스 재확인): 시작 화면 = [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale)(RandomMind, CC0, 루프 wav) / 전투 = [Medieval: King's Feast](https://opengameart.org/content/medieval-kings-feast)(CC0, 루프) 또는 [Medieval fair [Loop]](https://opengameart.org/content/medieval-fair-loop)(Woli34, CC0). 예비: [Market Day](https://opengameart.org/content/medieval-market-day)(CC0), [Dragon Tail Tavern](https://opengameart.org/content/dragon-tail-tavern)(CC BY 4.0, 출처 표기 필요). 카지노풍은 못 찾음.
+- 꺾이는 줄의 길 모서리 타일 아트: 지금은 줄마다 길 타일을 옮겨 그려서 계단 모양입니다. 모서리 전용 타일(좌·우 꺾임 2종)을 그리면 길이 매끈하게 이어집니다.

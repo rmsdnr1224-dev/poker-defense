@@ -29,6 +29,7 @@ const ROLE_MOD := {
 	"원거리": {"dm": 1.1, "iv": 0.8, "rng": 330.0, "aoe": 0.0},
 	"마법": {"dm": 1.0, "iv": 1.6, "rng": 430.0, "aoe": 75.0},
 }
+const RNG_PER_RANK := 10.0  # 패 한 등급당 사거리 +10px (노페어 +0 ~ 로열 +90 = +1칸)
 
 # ---------- 족보 ----------
 const RANKS := ["노페어", "원페어", "투페어", "트리플", "스트레이트", "플러시", "풀하우스", "포카드", "스트레이트 플러시", "로열 스트레이트 플러시"]
@@ -72,8 +73,8 @@ const HP_B := 3.0
 const HP_C := 0.8
 const WAVE_BASE := 12  # 일반 라운드 적 수 = min(WAVE_MAX, WAVE_BASE + WAVE_PER_ROUND×라운드)
 const WAVE_PER_ROUND := 2
-const WAVE_MAX := 30
-const BOSS_WAVE := 15  # 숙적 라운드의 일반 적 수
+const WAVE_MAX := 40
+const BOSS_WAVE := 20  # 숙적 라운드의 일반 적 수
 const BOSS_SPAWN_GAP := 2.0  # 숙적은 0초부터 2초 간격, 일반 적은 1초부터 매초
 const ENEMY_SPD := 44.0  # 일반 적 이동속도 = 44 + 0~8 랜덤 (px/초)
 const ENEMY_SPD_RAND := 8.0

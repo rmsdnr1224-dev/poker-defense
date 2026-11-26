@@ -427,7 +427,7 @@ func upgrade(role: String) -> void:
 func unit_stat(u: Dictionary, c := NONE) -> Dictionary:
 	var m: Dictionary = B.ROLE_MOD[u.role]
 	var dmg: float = B.POWER[u.rank] * m.dm
-	var rng: float = m.rng
+	var rng: float = m.rng + B.RNG_PER_RANK * u.rank
 	if c in B.HIGH:
 		rng += B.HIGH_RNG
 	elif c in B.NARROW:
@@ -1493,7 +1493,7 @@ func _help_bbcode() -> String:
 		h += "[cell %s][right][b]%d[/b][/right][/cell]" % [zeb, B.POWER[r]]
 		h += "[cell %s][right]%d[/right][/cell]" % [zeb, B.SELL[r]]
 		h += "[cell %s][right][font_size=15][color=#aab2c6]%s[/color][/font_size][/right][/cell]" % [zeb, B.ODDS_TEXT[r]]
-	h += "[/table]\n[font_size=17][color=#9999aa]한 패에 유닛 1기. 확률은 카드를 잘 교체했을 때 기준(대략).[/color][/font_size]\n\n"
+	h += "[/table]\n[font_size=17][color=#9999aa]한 패에 유닛 1기. 패 한 등급당 사거리 +10px. 확률은 카드를 잘 교체했을 때 기준(대략).[/color][/font_size]\n\n"
 
 	h += "[font_size=26][color=#e8b030]병과 = 족보 카드 중 가장 높은 숫자[/color][/font_size]\n[table=3]"
 	for t in ["숫자", "병과", "특징"]:
