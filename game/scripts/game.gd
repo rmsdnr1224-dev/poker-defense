@@ -771,6 +771,11 @@ func _anim(sec: float, spec: Array) -> int:  # [프레임 수, 프레임당 초]
 	return int(sec / spec[1]) % int(spec[0])
 
 
+## 패 등급 3티어 → 몸통 스프라이트 이름 꼬리. 0~3 노페어~트리플 / 4~6 스트레이트~풀하우스 / 7~9 포카드 이상
+func _tier(rank: int) -> String:
+	return "" if rank <= 3 else ("_t2" if rank <= 6 else "_t3")
+
+
 ## 유닛 스프라이트: 공격 간격(cd)을 보고 타격 프레임이 피해 시점에 오게 맞춘다 (결정 42)
 func _unit_sheet(u: Dictionary) -> Array:
 	if u.atk_t > 0.0:
@@ -820,7 +825,7 @@ func _draw_field() -> void:
 			var o := Vector2(col_x(x) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
 			_spr("fx_all_rank_base", o + Vector2(1, 21), 28, 8, u.rank)
 			var sheet := _unit_sheet(u)
-			var name := "unit_%s_%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], sheet[0]]
+			var name := "unit_%s_%s%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank), sheet[0]]
 			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
 			# 등급 장식 덧그림 (같은 피벗에 그대로 겹침, 노페어는 투명 — 결정 61)
 			_spr("rankmark_all_%s" % B.TAG[u.rank].to_lower(), o + Vector2(3, 3), 24, 24)
@@ -998,7 +1003,7 @@ func render() -> void:
 		var u: Dictionary = pending[i]
 		var b := UI.button("", func(): sel_p = i; sel_p_pick = true; sel_u = NONE; render(), Color.TRANSPARENT, Color.WHITE,
 			Vector2(16, 16) * S, 14)
-		b.icon = UI.tex3("ui_%s_%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]])
+		b.icon = UI.tex3("ui_%s_%s%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)])
 		b.expand_icon = false
 		var sb := UI.box(B.RANK_COL[u.rank], 0, Color.WHITE if i == sel_p else Color.TRANSPARENT, 3)
 		sb.set_content_margin_all(0)
@@ -1030,7 +1035,7 @@ func _fill_act(u, placed: bool) -> void:
 	var st := unit_stat(u)
 	var rc: Color = B.RANK_COL[u.rank]
 	# 초상화: idle 시트(24×24 2프레임)의 첫 프레임만 ×3 = 72×72
-	act_face.texture = UI.icon3("unit_%s_%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role]], 0, 24)
+	act_face.texture = UI.icon3("unit_%s_%s%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)], 0, 24)
 	act_mark.texture = UI.tex3("rankmark_all_%s" % B.TAG[u.rank].to_lower())
 	var pb := UI.box(rc.darkened(0.6), 0, rc, 3)  # 등급색 테두리로 등급이 보이게
 	pb.set_content_margin_all(4)
@@ -1364,15 +1369,15 @@ func _build_ui() -> void:
 
 	# ---- 족보 창 ----
 	help = ColorRect.new()
-	help.color = Color(0.031, 0.039, 0.063, 0.96)
+	help.color = Color(0.031, 0.039, 0.063, 1.0)  # 전장이 비치면 글씨가 안 읽힌다
 	help.visible = false
 	_place(help, Vector2.ZERO, Vector2(720, 1280))
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
 	body.add_theme_font_size_override("normal_font_size", 20)
 	body.add_theme_font_size_override("bold_font_size", 20)
-	body.add_theme_constant_override("table_h_separation", 8)
-	body.add_theme_constant_override("table_v_separation", 10)
+	body.add_theme_constant_override("table_h_separation", 0)  # 칸 여백(padding)으로 띄운다
+	body.add_theme_constant_override("table_v_separation", 4)  # 줄 바탕색으로 구분하므로 간격은 좁게
 	body.text = _help_bbcode()
 	body.position = Vector2(22, 90)
 	body.size = Vector2(676, 1170)
@@ -1433,26 +1438,38 @@ func _build_ui() -> void:
 
 
 func _help_bbcode() -> String:
-	var h := "[font_size=24][color=#e8b030]족보 (위로 갈수록 강함)[/color][/font_size]\n[table=5]"
+	# 가독성: 줄마다 바탕색 번갈이 + 칸 여백 + 숫자 오른쪽 정렬 + 패 이름에 등급색
+	var zeb := "bg=#1b2234,#0d1320 padding=5,6,5,6"
+	var head := "[cell bg=#2e3858 padding=5,6,5,6][color=#efe6cf][b]%s[/b][/color][/cell]"
+	var h := "[font_size=26][color=#e8b030]족보 (위로 갈수록 강함)[/color][/font_size]\n[table=5]"
 	for t in ["패", "예시", "공격", "판매", "확률"]:
-		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+		h += head % t
 	for r in range(9, -1, -1):
-		h += "[cell][b]%s[/b][/cell][cell]%s[/cell][cell]%d[/cell][cell]%d[/cell][cell][font_size=16]%s[/font_size][/cell]" % [
-			B.RANKS[r], B.EXAMPLES[r], B.POWER[r], B.SELL[r], B.ODDS_TEXT[r]]
+		var rc: Color = B.RANK_COL[r]
+		if rc.get_luminance() < 0.5:  # 어두운 등급색은 검은 바탕에서 안 보인다
+			rc = rc.lightened(0.55)
+		h += "[cell %s][b][color=#%s]%s[/color][/b][/cell]" % [zeb, rc.to_html(false), B.RANKS[r]]
+		h += "[cell %s]%s[/cell]" % [zeb, B.EXAMPLES[r]]
+		h += "[cell %s][right][b]%d[/b][/right][/cell]" % [zeb, B.POWER[r]]
+		h += "[cell %s][right]%d[/right][/cell]" % [zeb, B.SELL[r]]
+		h += "[cell %s][right][color=#aab2c6]%s[/color][/right][/cell]" % [zeb, B.ODDS_TEXT[r]]
 	h += "[/table]\n[font_size=17][color=#9999aa]한 패에 유닛 1기. 확률은 카드를 잘 교체했을 때 기준(대략).[/color][/font_size]\n\n"
-	h += "[font_size=24][color=#e8b030]병과 = 족보 카드 중 가장 높은 숫자[/color][/font_size]\n[table=3]"
+
+	h += "[font_size=26][color=#e8b030]병과 = 족보 카드 중 가장 높은 숫자[/color][/font_size]\n[table=3]"
 	for t in ["숫자", "병과", "특징"]:
-		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+		h += head % t
 	for spec in [["2~8", "근접", "공격 강함, 사거리 짧음 → 길 옆"], ["9~Q", "원거리", "빠른 단일 공격, 중간 사거리 → 가운데 칸"],
 			["K~A", "마법", "사거리 가장 김, 범위 공격, 느림 → 바깥 칸"]]:
-		h += "[cell]%s[/cell][cell][b][color=#%s]%s[/color][/b][/cell][cell]%s[/cell]" % [spec[0], B.ROLE_COL[spec[1]].to_html(false), spec[1], spec[2]]
+		h += "[cell %s][b]%s[/b][/cell][cell %s][b][color=#%s]%s[/color][/b][/cell][cell %s]%s[/cell]" % [
+			zeb, spec[0], zeb, B.ROLE_COL[spec[1]].to_html(false), spec[1], zeb, spec[2]]
 	h += "[/table]\n[font_size=17][color=#9999aa]풀하우스는 트리플 숫자, A-2-3-4-5 스트레이트는 5 기준. 문양은 그 카드의 문양(같은 숫자가 여럿이면 랜덤).[/color][/font_size]\n\n"
-	h += "[font_size=24][color=#e8b030]네 왕과 숙적 (유닛은 같은 문양 적에게 %s배 피해)[/color][/font_size]\n[table=4]" % str(B.RIVAL_X)
+
+	h += "[font_size=26][color=#e8b030]네 왕과 숙적 (유닛은 같은 문양 적에게 %s배 피해)[/color][/font_size]\n[table=4]" % str(B.RIVAL_X)
 	for t in ["문양", "왕", "숙적", "등장 라운드"]:
-		h += "[cell][color=#9999aa]%s[/color][/cell]" % t
+		h += head % t
 	for s in B.SUITS:
 		var rounds := B.BOSS.keys().filter(func(k): return s in B.BOSS[k]).map(func(k): return str(k))
-		h += "[cell][font_size=26][color=#%s]%s[/color][/font_size][/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [
-			B.SUIT_COL[s].to_html(false), s, B.KING[s], B.RIVAL[s], "·".join(rounds)]
+		h += "[cell %s][color=#%s]%s[/color][/cell][cell %s][b]%s[/b][/cell][cell %s]%s[/cell][cell %s]%s[/cell]" % [
+			zeb, B.SUIT_COL[s].to_html(false), s, zeb, B.KING[s], zeb, B.RIVAL[s], zeb, "·".join(rounds)]
 	h += "[/table]\n[font_size=17][color=#9999aa]52라운드 = 카드 한 벌. 13라운드 1명 → 26라운드 2명 동맹 → 39라운드 3명 동맹 → 52라운드 4명 최종전.[/color][/font_size]"
 	return h
