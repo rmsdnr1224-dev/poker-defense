@@ -35,6 +35,8 @@
 
 | 백로그 11 등급 장식 덧그림 10종 | 등급·레어도 표시 기법 정리 (StudyRaid 'Handling Item Rarity and Visual Tiers', FreeGameSprites 실루엣 테스트, GamineAI 도트 UI 대비 체크리스트) | 레어도는 **모양이 1차, 색이 2차** — 색이 이미 다른 뜻을 가진 게임에서는 색만으로 등급을 못 가른다. **항상 같은 자리에 붙는 표시**(테두리·틀·머리 위)를 쓰고, 검게 칠한 실루엣으로 판독을 확인한다 | 문양 4색·병과 3색이 이미 고정이라 등급마다 **모양을 바꿨다**: 표식 1·2·3개 → 깃털 → 망토 → 깃털+망토 → 왕관 → 왕관+반짝임 → 큰 왕관+사방 빛. 색은 받침 `RANK_COL`과 똑같이 맞춰 2차 단서로만 쓴다. 대조 시트 아랫줄에 12px로 줄인 모습을 같이 깔아 확인 | [StudyRaid 레어도 티어](https://app.studyraid.com/en/read/100671/4507956/handling-item-rarity-and-visual-tiers), [실루엣 테스트](https://freegamesprites.com/pt/news/sprite-silhouette-test-character-readability) |
 
+| 백로그 13 티어별 몸통 48장 | 타워디펜스 도트 업그레이드 단계 에셋 묶음(16-bit Tower Defense·Tiny Tower Defense, itch.io/Unity 에셋 설명)과 Tempest Tower 적 디자인 글(Unity 블로그), itch.io 개발자 답글(병과 구분) | 업그레이드 단계는 **같은 계보 안에서** 장비만 더 갖춰 보이게 그려야 "같은 유닛의 윗단계"로 읽힌다. 외곽선 규칙·광원은 단계가 올라가도 그대로 둔다. 근접·원거리·마법은 **실루엣 자체**로 갈라야 한눈에 구분된다 | 티어1 그림은 그대로 두고 티어2·3만 추가. 색은 안 바꾸고 **윤곽**만 키움 — 티어2는 투구·어깨 덧판·바닥까지 닿는 방패/화살통+퍼진 겉옷/금띠 챙모자, 티어3은 깃 장식+망토+대검/큰 전투활/넓은 챙과 큰 수정. 검게 칠한 실루엣 대조로 세 단계가 겹치지 않는지 확인 | [Tempest Tower 적 디자인](https://unity.com/blog/half-past-yellow-creating-enemy-visuals-tempest-tower), [Tiny Tower Defense 에셋](https://ilustramundogames.itch.io/tiny-tower-defense-assets) |
+
 ## 확인 못 함 / 다음에 찾아볼 것
 - Kingdom Rush·Plants vs. Zombies의 실제 스프라이트 크기 수치: 공개 자료를 못 찾음(에셋 추출 자료는 저작권상 쓰지 않음).
 - **특정 출시 게임의 도트 UI 프레임 제작 자료**(Stardew Valley·Octopath 등의 창 테두리): 개발자 글을 못 찾아 9-slice 기법 자료로 대체했다.

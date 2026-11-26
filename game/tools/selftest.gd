@@ -71,9 +71,10 @@ func _assets() -> int:
 		want.append(["ui_%s_%s_face" % [en, Balance.BOSS_EN[suit]], 32, 32, 1])
 		for role in Balance.ROLES:
 			var r: String = Balance.ROLE_EN[role]
-			want.append(["unit_%s_%s_idle" % [en, r], 24, 24, 2])
-			want.append(["unit_%s_%s_attack" % [en, r], 24, 24, 2])
-			want.append(["ui_%s_%s_mini" % [en, r], 16, 16, 1])
+			for tier in ["", "_t2", "_t3"]:  # 패 등급 3티어 몸통 (백로그 13)
+				want.append(["unit_%s_%s%s_idle" % [en, r, tier], 24, 24, 2])
+				want.append(["unit_%s_%s%s_attack" % [en, r, tier], 24, 24, 2])
+				want.append(["ui_%s_%s%s_mini" % [en, r, tier], 16, 16, 1])
 		for tag in ["walk", "attack"]:  # 숙적 태그는 walk+attack 만 (결정 45)
 			want.append(["boss_%s_%s_%s" % [en, Balance.BOSS_EN[suit], tag], 48, 48, 2])
 	for i in 4:
