@@ -313,7 +313,8 @@ func _best_cell(role: String):
 	var best = null
 	var best_score := INF
 	for c in _empty_cells():
-		var d: int = B.SIDE - 1 - c.x if c.x < B.SIDE else c.x - B.SIDE
+		var sl: int = side_l(c.y)
+		var d: int = sl - 1 - c.x if c.x < sl else c.x - sl
 		var score: float = c.y * 0.5 + absi(d - pref) * 3.0
 		if score < best_score:
 			best_score = score
@@ -336,7 +337,7 @@ func start_wave() -> void:
 		if cell != null:
 			grid[cell.y][cell.x] = _placed(u, cell)
 			if u.rank >= B.EDGE_FROM:  # 스트레이트 이상: 유닛 중심에 족보 터짐 빛 1회 (ui-spec 5장)
-				_fx("burst", Vector2.ZERO, Vector2(col_x(cell.x), row_y(cell.y) - 24),
+				_fx("burst", Vector2.ZERO, Vector2(col_x(cell.x, cell.y), row_y(cell.y) - 24),
 					B.SPARKLE_COL, B.FX_BURST[0] * B.FX_BURST[1])
 		else:
 			chips += B.SELL[u.rank]
@@ -387,7 +388,9 @@ func _build_wave() -> void:
 
 func _spawn(q: Dictionary) -> void:
 	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
-	enemies.append({"x": B.PATH_L + 40 + randf() * (B.PATH_R - B.PATH_L - 80), "y": B.SPAWN_Y, "hp": hp, "max": hp,
+	var off := -50.0 + randf() * 100.0  # 길 안에서의 좌우 자리 (가운데 기준, 길 반폭 90 안)
+	var r0 := row_of(B.SPAWN_Y)
+	enemies.append({"x": path_cx(r0) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0,
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
@@ -438,10 +441,10 @@ func cell_at(w: Vector2):
 	var r := floori((w.y - B.TOP) / B.CELL)
 	if r < 0 or r >= B.ROWS:
 		return null
-	if w.x >= 0 and w.x < B.PATH_L:
+	if w.x >= 0 and w.x < path_l(r):
 		return Vector2i(floori(w.x / B.CELL), r)
-	if w.x >= B.PATH_R and w.x < B.WORLD_W:
-		return Vector2i(B.SIDE + floori((w.x - B.PATH_R) / B.CELL), r)
+	if w.x >= path_r(r) and w.x < B.WORLD_W:
+		return Vector2i(side_l(r) + floori((w.x - path_r(r)) / B.CELL), r)
 	return null
 
 
@@ -486,8 +489,30 @@ func on_field(w: Vector2) -> void:
 
 # ================= 전투 =================
 
-static func col_x(c: int) -> float:
-	return c * B.CELL + B.CELL / 2 if c < B.SIDE else B.PATH_R + (c - B.SIDE) * B.CELL + B.CELL / 2
+## 굽은 길: 줄마다 길 위치가 다르다 (격자는 줄마다 6칸 직사각형 그대로)
+static func side_l(r: int) -> int:
+	return B.SIDE_L[clampi(r, 0, B.ROWS - 1)]
+
+
+static func row_of(y: float) -> int:
+	return clampi(floori((y - B.TOP) / B.CELL), 0, B.ROWS - 1)
+
+
+static func path_l(r: int) -> float:
+	return side_l(r) * B.CELL
+
+
+static func path_r(r: int) -> float:
+	return path_l(r) + B.PATH_W * B.CELL
+
+
+static func path_cx(r: int) -> float:
+	return path_l(r) + B.PATH_W * B.CELL / 2.0
+
+
+static func col_x(c: int, r: int) -> float:
+	var s := side_l(r)
+	return c * B.CELL + B.CELL / 2 if c < s else path_r(r) + (c - s) * B.CELL + B.CELL / 2
 
 
 static func row_y(r: int) -> float:
@@ -519,6 +544,7 @@ func _wave_step(dt: float) -> void:
 	for e in enemies:
 		if e.y > B.WALL_Y + 14:
 			e.y -= e.spd * dt
+			e.x = move_toward(e.x, path_cx(row_of(e.y)) + e.off, e.spd * dt * 1.6)
 		else:
 			wall -= e.atk * dt
 			Sfx.play("hit")  # 칩벽 피격 (sfx.gd GAP 으로 초당 1회 이하)
@@ -538,7 +564,7 @@ func _wave_step(dt: float) -> void:
 			if u.cd > 0:
 				continue
 			var st := unit_stat(u)
-			var up := Vector2(col_x(x), row_y(y))
+			var up := Vector2(col_x(x, y), row_y(y))
 			var best = null
 			for e in enemies:
 				if e.hp > 0 and up.distance_to(Vector2(e.x, e.y)) <= st.rng and (best == null or e.y < best.y):
@@ -741,7 +767,7 @@ func _text(pos: Vector2, s: String, fs: int, color: Color, outline := 0) -> void
 
 
 func _cell_rect(x: int, y: int) -> Rect2:
-	return Rect2(col_x(x) - B.CELL / 2 + 3, row_y(y) - B.CELL / 2 + 3, B.CELL - 6, B.CELL - 6)
+	return Rect2(col_x(x, y) - B.CELL / 2 + 3, row_y(y) - B.CELL / 2 + 3, B.CELL - 6, B.CELL - 6)
 
 
 ## 에셋 1배 원본을 폴더 규칙(style-guide-v2 7-1)으로 찾아 캐시한다
@@ -794,12 +820,12 @@ func _draw_field() -> void:
 	for r in 17:  # TOP(60) 부터 아래 여백까지 = 16줄 + 적 출현 띠 1줄
 		var wy: float = B.TOP + r * B.CELL
 		for c in B.COLS:
-			var wx := col_x(c) - B.CELL / 2
+			var wx := col_x(c, r) - B.CELL / 2
 			_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
-		_spr("map_all_road", Vector2(B.PATH_L, wy) / S, 60, 30)
+		_spr("map_all_road", Vector2(path_l(r), wy) / S, 60, 30)
 	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
 		for x in B.COLS:
-			f.draw_rect(Rect2(col_x(x) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
+			f.draw_rect(Rect2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
 				B.GRID_LINE, false, S)
 	# 칩벽: 체력 구간 4단계 (1=100~76 / 2=75~51 / 3=50~26 / 4=25~1)
 	var w := wall / B.WALL_HP
@@ -807,10 +833,10 @@ func _draw_field() -> void:
 	if wall > 0.0:
 		_spr("wall_all_chips_%d" % stage, Vector2.ZERO, 240, 20)
 	# 적 출현 지점 표시 (코드 표시, 에셋 없음)
-	f.draw_rect(Rect2(B.PATH_L, B.WORLD_H - 60, B.PATH_R - B.PATH_L, 60), Color(0.937, 0.278, 0.435, 0.2))
+	f.draw_rect(Rect2(path_l(B.ROWS - 1), B.WORLD_H - 60, B.PATH_W * B.CELL, 60), Color(0.937, 0.278, 0.435, 0.2))
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	if su:
-		f.draw_arc(Vector2(col_x(sel_u.x), row_y(sel_u.y)), unit_stat(su).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
+		f.draw_arc(Vector2(col_x(sel_u.x, sel_u.y), row_y(sel_u.y)), unit_stat(su).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
 	if sel_p >= 0 or sel_u != NONE:  # 놓을 수 있는 칸 표시
 		for y in B.ROWS:
 			for x in B.COLS:
@@ -822,7 +848,7 @@ func _draw_field() -> void:
 			if u == null:
 				continue
 			# 칸 30 안에 유닛 24 (사방 3 여유), 발밑 피벗 (12, 22) → 받침 28×8 을 같은 점에 (1-3 표)
-			var o := Vector2(col_x(x) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
+			var o := Vector2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
 			_spr("fx_all_rank_base", o + Vector2(1, 21), 28, 8, u.rank)
 			var sheet := _unit_sheet(u)
 			var name := "unit_%s_%s%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank), sheet[0]]
