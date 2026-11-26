@@ -1449,10 +1449,10 @@ func _help_bbcode() -> String:
 		if rc.get_luminance() < 0.5:  # 어두운 등급색은 검은 바탕에서 안 보인다
 			rc = rc.lightened(0.55)
 		h += "[cell %s][b][color=#%s]%s[/color][/b][/cell]" % [zeb, rc.to_html(false), B.RANKS[r]]
-		h += "[cell %s]%s[/cell]" % [zeb, B.EXAMPLES[r]]
+		h += "[cell %s]%s[/cell]" % [zeb, _example_cards(B.EXAMPLES[r])]
 		h += "[cell %s][right][b]%d[/b][/right][/cell]" % [zeb, B.POWER[r]]
 		h += "[cell %s][right]%d[/right][/cell]" % [zeb, B.SELL[r]]
-		h += "[cell %s][right][color=#aab2c6]%s[/color][/right][/cell]" % [zeb, B.ODDS_TEXT[r]]
+		h += "[cell %s][right][font_size=15][color=#aab2c6]%s[/color][/font_size][/right][/cell]" % [zeb, B.ODDS_TEXT[r]]
 	h += "[/table]\n[font_size=17][color=#9999aa]한 패에 유닛 1기. 확률은 카드를 잘 교체했을 때 기준(대략).[/color][/font_size]\n\n"
 
 	h += "[font_size=26][color=#e8b030]병과 = 족보 카드 중 가장 높은 숫자[/color][/font_size]\n[table=3]"
@@ -1473,3 +1473,13 @@ func _help_bbcode() -> String:
 			zeb, B.SUIT_COL[s].to_html(false), s, zeb, B.KING[s], zeb, B.RIVAL[s], zeb, "·".join(rounds)]
 	h += "[/table]\n[font_size=17][color=#9999aa]52라운드 = 카드 한 벌. 13라운드 1명 → 26라운드 2명 동맹 → 39라운드 3명 동맹 → 52라운드 4명 최종전.[/color][/font_size]"
 	return h
+
+
+## 족보 창 '예시' 칸: "K♠ 9♥ …" 를 작은 카드 모양으로 (숫자는 크게, 문양은 문양색)
+func _example_cards(ex: String) -> String:
+	var out := ""
+	for card in ex.split(" ", false):
+		var suit := card.substr(card.length() - 1)
+		out += "[bgcolor=#efe6cf][color=#15161c][font_size=18] [b]%s[/b][/font_size][/color][color=#%s][font_size=18]%s [/font_size][/color][/bgcolor] " % [
+			card.left(card.length() - 1), B.SUIT_COL[suit].darkened(0.25).to_html(false), suit]
+	return out
