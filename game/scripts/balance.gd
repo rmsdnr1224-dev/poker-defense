@@ -68,13 +68,10 @@ const BOSS := {13: ["♥"], 26: ["♠", "♦"], 39: ["♥", "♣", "♦"], 52: [
 const BOSS_X := {13: 11.0, 26: 26.0, 39: 20.0, 52: 22.0}  # 숙적 체력 = 일반 적 체력 × 배율
 
 # ---------- 웨이브 ----------
-const HP_A := 5.0  # 일반 적 체력 = round(A + B×라운드 + C×라운드²)
-const HP_B := 3.0
-const HP_C := 0.8
-const WAVE_BASE := 12  # 일반 라운드 적 수 = min(WAVE_MAX, WAVE_BASE + WAVE_PER_ROUND×라운드)
-const WAVE_PER_ROUND := 2
-const WAVE_MAX := 40
-const BOSS_WAVE := 20  # 숙적 라운드의 일반 적 수
+const HP_A := 2.0  # 일반 적 체력 = round(A + B×라운드 + C×라운드²)
+const HP_B := 1.0
+const HP_C := 1.1
+const WAVE_COUNT := 60  # 모든 라운드 적 수 고정 (매초 1마리 = 웨이브 61초). 난이도는 체력으로만 올린다
 const BOSS_SPAWN_GAP := 2.0  # 숙적은 0초부터 2초 간격, 일반 적은 1초부터 매초
 const ENEMY_SPD := 44.0  # 일반 적 이동속도 = 44 + 0~8 랜덤 (px/초)
 const ENEMY_SPD_RAND := 8.0
@@ -107,8 +104,11 @@ const SPAWN_Y := WORLD_H - 30.0
 ## 줄마다 '길 왼쪽 배치 칸 수' (굽은 길). 길 너비는 2칸 고정, 양쪽 합은 늘 COLS(6)
 ## 줄 사이 변화는 최대 1칸(길이 끊기지 않게), 1~5 범위(양쪽에 배치 칸이 늘 1개 이상)
 ## SIDE_L[0], SIDE_L[1] 은 3 = 칩벽(PATH_L/PATH_R) 위치와 맞춘다
-const SIDE_L := [3, 3, 4, 5, 5, 4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 3]
+## 꺾이는 주기는 2줄에 1칸 — 90px를 180px에 걸쳐 올라가 비스듬하게 보인다
+const SIDE_L := [3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 2, 2]
 const PATH_W := 2  # 길 너비(칸)
+## 꺾이는 모서리를 깎는 길이(논리 도트, ×3 = 42 월드px). 1도트씩 좁아지는 45° 계단으로 깎는다
+const BEND := 14
 ## 특수 칸 (자리 고정). 높은 지대 = 그 칸 유닛 사거리 +1칸 / 좁은 길목 = 그 칸 유닛 피해 +20%
 const HIGH := [Vector2i(0, 3), Vector2i(5, 8), Vector2i(0, 12), Vector2i(5, 15)]
 const NARROW := [Vector2i(3, 2), Vector2i(4, 5), Vector2i(0, 9), Vector2i(4, 13)]

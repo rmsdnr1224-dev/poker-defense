@@ -378,7 +378,7 @@ func enemy_hp(r: int) -> int:
 
 func _build_wave() -> void:
 	var boss: Array = B.BOSS.get(round_no, [])
-	var n: int = B.BOSS_WAVE if boss else mini(B.WAVE_MAX, B.WAVE_BASE + B.WAVE_PER_ROUND * round_no)
+	var n: int = B.WAVE_COUNT
 	for k in boss.size():
 		spawn_q.append({"t": k * B.BOSS_SPAWN_GAP, "boss": true, "suit": boss[k], "o": spawn_q.size()})
 	for i in n:
@@ -796,6 +796,44 @@ func _spr(name: String, pos: Vector2, fw: int, fh: int, frame := 0, mod := Color
 		Rect2(frame * fw, 0, fw, fh), mod)
 
 
+## 시트의 일부만 잘라 그린다 (길·바닥 타일의 1도트 줄 — 꺾이는 모서리 깎기용). pos·src 모두 논리 px
+func _spr_part(name: String, pos: Vector2, src: Rect2) -> void:
+	var t := _tex(name)
+	if t != null:
+		field.draw_texture_rect_region(t, Rect2(pos * S, src.size * S), src)
+
+
+## 길 밑 바닥 타일 변형 (배치 칸과 같은 방식 — 칸마다 고정, 난수 안 씀). i = 길의 왼/오른 칸
+func _fv(r: int, i: int) -> int:
+	return ((B.COLS + i) * 5 + r * 3) % B.FLOOR_VARIANTS
+
+
+## 길이 꺾이는 줄의 직각 모서리를 1도트씩 좁아지는 45° 계단으로 깎는다 (결정 71)
+## 바깥 직각(길 쪽)은 바닥 타일로 덮고, 안쪽 직각(배치 칸 쪽)은 길 타일로 채운다 — 네 모서리 전부.
+## 두 타일의 제 픽셀을 그대로 잘라 쓰므로 길 테두리(어두운 3도트)가 대각선을 따라 이어진다.
+func _bend(r: int) -> void:
+	var d := side_l(r + 1) - side_l(r)
+	if d == 0:
+		return
+	var yb := int(B.TOP / S) + 30 * (r + 1)  # 두 줄의 경계 (논리 도트)
+	var l0 := side_l(r) * 30
+	var l1 := side_l(r + 1) * 30
+	for j in B.BEND - 1:
+		var w: int = B.BEND - 1 - j  # 경계에서 멀어질수록 1도트씩 좁아진다
+		var up := yb - 1 - j  # 경계 위 도트 줄 (타일 안에서는 y = 29 - j)
+		var dn := yb + j  # 경계 아래 도트 줄 (타일 안에서는 y = j)
+		if d > 0:  # 길이 아래로 갈수록 오른쪽
+			_spr_part("map_all_floor", Vector2(l0, up), Rect2(_fv(r, 0) * 30, 29 - j, w, 1))
+			_spr_part("map_all_floor", Vector2(l1 + 60 - w, dn), Rect2(_fv(r + 1, 1) * 30 + 30 - w, j, w, 1))
+			_spr_part("map_all_road", Vector2(l1 - w, dn), Rect2(0, j, w + 5, 1))
+			_spr_part("map_all_road", Vector2(l0 + 55, up), Rect2(55 - w, 29 - j, w + 5, 1))
+		else:  # 왼쪽
+			_spr_part("map_all_floor", Vector2(l1, dn), Rect2(_fv(r + 1, 0) * 30, j, w, 1))
+			_spr_part("map_all_floor", Vector2(l0 + 60 - w, up), Rect2(_fv(r, 1) * 30 + 30 - w, 29 - j, w, 1))
+			_spr_part("map_all_road", Vector2(l0 - w, up), Rect2(0, 29 - j, w + 5, 1))
+			_spr_part("map_all_road", Vector2(l1 + 55, dn), Rect2(55 - w, j, w + 5, 1))
+
+
 ## 가운데 기준으로 그린다 (이펙트·적). 논리 격자에 맞춰 반올림해 도트가 흔들리지 않게
 func _spr_mid(name: String, mid: Vector2, fw: int, fh: int, frame := 0, mod := Color.WHITE) -> void:
 	_spr(name, (mid / S).round() - (Vector2(fw, fh) / 2.0).floor(), fw, fh, frame, mod)
@@ -837,6 +875,8 @@ func _draw_field() -> void:
 			else:
 				_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
 		_spr("map_all_road", Vector2(path_l(r), wy) / S, 60, 30)
+	for r in B.ROWS - 1:  # 꺾이는 줄의 직각 모서리 깎기 (두 줄 타일이 다 깔린 뒤에)
+		_bend(r)
 	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
 		for x in B.COLS:
 			f.draw_rect(Rect2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
