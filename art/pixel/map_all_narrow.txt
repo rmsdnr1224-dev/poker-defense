@@ -1,0 +1,33 @@
+# map_all_narrow — 특수 칸 '좁은 길목' 바닥 타일 30x30 (map_all_floor 와 같은 크기)
+# 양옆을 울타리로 좁히고 가시가 가운데를 향한다. 좌우 대칭 (칸이 길 왼쪽·오른쪽 어디든 쓰임)
+# 나무 30·31 + 가시 04·05, 바깥은 펠트 — 유닛이 위에 서도 알아보게 어둡고 차분하게
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrsrrrrrrrrrrrrrrrr
+ruuuuuurrrrrrrrrrrrrrrruuuuuur
+rttttttrrrrrrrrrrrrrrrrttttttr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrut3rrrrrrrrrrrsrrrrrrrr3utrr
+rrut333rrrrrrrrrrrrrrrr333utrr
+rrut33334rrrrrrrrrrrr43333utrr
+rrut333rrrrrrrrrrrrrrrr333utrr
+rrut3rrrrrrrrrrrrrrrrrrrr3utrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrqrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrut3rrrrrrrrrrrrrrrrrrrr3utrr
+rrut333rrrrrrrrrrrrrrrr333utrr
+rrut33334rrrrrrrrrrrr43333utrr
+rrut333rrrrrrrrrrrqrrrr333utrr
+rrut3rrrrrrrrrrrrrrrrrrrr3utrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+rrutrrrrrrrrrrrrrrrrrrrrrrutrr
+ruuuuuurrrrrrrrrrrrrrrruuuuuur
+rttttttrrrrrrrrrrrrrrrrttttttr
+rrrrrrrrrqrrrrrrrrrrrrrrrrrrrr
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr

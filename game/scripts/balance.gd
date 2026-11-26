@@ -108,6 +108,11 @@ const SPAWN_Y := WORLD_H - 30.0
 ## SIDE_L[0], SIDE_L[1] 은 3 = 칩벽(PATH_L/PATH_R) 위치와 맞춘다
 const SIDE_L := [3, 3, 4, 5, 5, 4, 3, 2, 1, 1, 2, 3, 4, 4, 3, 3]
 const PATH_W := 2  # 길 너비(칸)
+## 특수 칸 (자리 고정). 높은 지대 = 그 칸 유닛 사거리 +1칸 / 좁은 길목 = 그 칸 유닛 피해 +20%
+const HIGH := [Vector2i(0, 3), Vector2i(5, 8), Vector2i(0, 12), Vector2i(5, 15)]
+const NARROW := [Vector2i(3, 2), Vector2i(4, 5), Vector2i(0, 9), Vector2i(4, 13)]
+const HIGH_RNG := 90.0  # = CELL, 사거리 +1칸
+const NARROW_DMG := 0.2  # 피해 +20%
 ## 줌 단계 (전장 배율). 화면 720×1280 = 논리 240×427 × 3 이므로 배율 k/3 이면 도트 1개 = 화면 k픽셀(정수)
 ## 넓게(×2, 전장 거의 전체) / 기본(×3) / 확대(×4) / 크게(×5)
 const ZOOM_STEPS := [2.0 / 3.0, 1.0, 4.0 / 3.0, 5.0 / 3.0]

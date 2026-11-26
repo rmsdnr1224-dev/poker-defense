@@ -422,9 +422,17 @@ func upgrade(role: String) -> void:
 	render()
 
 
-func unit_stat(u: Dictionary) -> Dictionary:
+## c = 그 유닛이 선 칸 (NONE 이면 아직 안 놓인 대기 유닛). 특수 칸 보너스를 여기 한 곳에서만 더한다
+## — 사거리 원 그림·공격 판정·판매 바 숫자가 늘 같은 값을 쓰게 하려고
+func unit_stat(u: Dictionary, c := NONE) -> Dictionary:
 	var m: Dictionary = B.ROLE_MOD[u.role]
-	return {"dmg": B.POWER[u.rank] * m.dm, "iv": m.iv, "rng": m.rng, "aoe": m.aoe}
+	var dmg: float = B.POWER[u.rank] * m.dm
+	var rng: float = m.rng
+	if c in B.HIGH:
+		rng += B.HIGH_RNG
+	elif c in B.NARROW:
+		dmg *= 1.0 + B.NARROW_DMG
+	return {"dmg": dmg, "iv": m.iv, "rng": rng, "aoe": m.aoe}
 
 
 ## 업그레이드 + 숙적 상성 (숙적은 자기 상대 왕의 군대에게 약함)
@@ -563,7 +571,7 @@ func _wave_step(dt: float) -> void:
 			u.atk_t -= dt  # 타격 프레임을 보여 주는 시간 (그림만, 피해 계산과 무관)
 			if u.cd > 0:
 				continue
-			var st := unit_stat(u)
+			var st := unit_stat(u, Vector2i(x, y))
 			var up := Vector2(col_x(x, y), row_y(y))
 			var best = null
 			for e in enemies:
@@ -821,7 +829,13 @@ func _draw_field() -> void:
 		var wy: float = B.TOP + r * B.CELL
 		for c in B.COLS:
 			var wx := col_x(c, r) - B.CELL / 2
-			_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
+			var cv := Vector2i(c, r)
+			if cv in B.HIGH:  # 특수 칸은 바닥 타일 대신 전용 타일
+				_spr("map_all_high", Vector2(wx, wy) / S, 30, 30)
+			elif cv in B.NARROW:
+				_spr("map_all_narrow", Vector2(wx, wy) / S, 30, 30)
+			else:
+				_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
 		_spr("map_all_road", Vector2(path_l(r), wy) / S, 60, 30)
 	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
 		for x in B.COLS:
@@ -836,7 +850,7 @@ func _draw_field() -> void:
 	f.draw_rect(Rect2(path_l(B.ROWS - 1), B.WORLD_H - 60, B.PATH_W * B.CELL, 60), Color(0.937, 0.278, 0.435, 0.2))
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	if su:
-		f.draw_arc(Vector2(col_x(sel_u.x, sel_u.y), row_y(sel_u.y)), unit_stat(su).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
+		f.draw_arc(Vector2(col_x(sel_u.x, sel_u.y), row_y(sel_u.y)), unit_stat(su, sel_u).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
 	if sel_p >= 0 or sel_u != NONE:  # 놓을 수 있는 칸 표시
 		for y in B.ROWS:
 			for x in B.COLS:
@@ -1058,7 +1072,7 @@ func _fill_act(u, placed: bool) -> void:
 	act_bar.visible = u != null
 	if u == null:
 		return
-	var st := unit_stat(u)
+	var st := unit_stat(u, sel_u if placed else NONE)  # 놓인 유닛은 특수 칸 보너스까지 보여 준다
 	var rc: Color = B.RANK_COL[u.rank]
 	# 초상화: idle 시트(24×24 2프레임)의 첫 프레임만 ×3 = 72×72
 	act_face.texture = UI.icon3("unit_%s_%s%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)], 0, 24)
@@ -1497,7 +1511,11 @@ func _help_bbcode() -> String:
 		var rounds := B.BOSS.keys().filter(func(k): return s in B.BOSS[k]).map(func(k): return str(k))
 		h += "[cell %s][color=#%s]%s[/color][/cell][cell %s][b]%s[/b][/cell][cell %s]%s[/cell][cell %s]%s[/cell]" % [
 			zeb, B.SUIT_COL[s].to_html(false), s, zeb, B.KING[s], zeb, B.RIVAL[s], zeb, "·".join(rounds)]
-	h += "[/table]\n[font_size=17][color=#9999aa]52라운드 = 카드 한 벌. 13라운드 1명 → 26라운드 2명 동맹 → 39라운드 3명 동맹 → 52라운드 4명 최종전.[/color][/font_size]"
+	h += "[/table]\n[font_size=17][color=#9999aa]52라운드 = 카드 한 벌. 13라운드 1명 → 26라운드 2명 동맹 → 39라운드 3명 동맹 → 52라운드 4명 최종전.[/color][/font_size]\n\n"
+
+	h += "[font_size=26][color=#e8b030]특수 칸 (자리 고정)[/color][/font_size]\n[font_size=19]"
+	h += "[color=#d3d8e0]높은 지대[/color][color=#aab2c6] — 돌 받침이 올라선 칸. 그 칸 유닛의 사거리 +%.0f칸[/color]\n" % (B.HIGH_RNG / B.CELL)
+	h += "[color=#d3d8e0]좁은 길목[/color][color=#aab2c6] — 가시 울타리로 좁힌 칸. 그 칸 유닛의 피해 +%d%%[/color][/font_size]" % roundi(B.NARROW_DMG * 100)
 	return h
 
 

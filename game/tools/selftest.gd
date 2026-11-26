@@ -54,6 +54,7 @@ func _hands() -> int:
 ## 이름이 틀리거나 프레임 수가 달라지면 화면에서만 티가 나므로 여기서 잡는다
 func _assets() -> int:
 	var want := [["enemy_all_soldier_walk", 16, 16, 2], ["map_all_floor", 30, 30, 3], ["map_all_road", 60, 30, 1],
+		["map_all_high", 30, 30, 1], ["map_all_narrow", 30, 30, 1],
 		["fx_all_rank_base", 28, 8, 10], ["fx_all_sparkle", 5, 5, 4], ["fx_all_slash", 16, 16, 4],
 		["fx_all_arrow", 8, 3, 1], ["fx_all_magic_ring", 52, 52, 5], ["fx_all_chip_shard", 3, 3, 4],
 		["fx_all_burst", 64, 64, 4], ["card_all_front", 40, 44, 1], ["card_all_back", 40, 44, 1],
