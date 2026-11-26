@@ -108,7 +108,7 @@ const SPAWN_Y := WORLD_H - 30.0
 const SIDE_L := [3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 2, 2]
 const PATH_W := 2  # 길 너비(칸)
 ## 꺾이는 모서리를 깎는 길이(논리 도트, ×3 = 42 월드px). 1도트씩 좁아지는 45° 계단으로 깎는다
-const BEND := 14
+const BEND := 30  # 꺾이는 모서리 사선이 경계 위아래로 뻗는 도트 수 (= 한 줄). 기울기 1:2 라 가로는 반칸(15도트)
 ## 특수 칸 (자리 고정). 높은 지대 = 그 칸 유닛 사거리 +1칸 / 좁은 길목 = 그 칸 유닛 피해 +20%
 const HIGH := [Vector2i(0, 3), Vector2i(5, 8), Vector2i(0, 12), Vector2i(5, 15)]
 const NARROW := [Vector2i(3, 2), Vector2i(4, 5), Vector2i(0, 9), Vector2i(4, 13)]
