@@ -27,3 +27,8 @@ for ($i = 0; $i -lt 30 -and -not $url; $i++) {
     if ($m) { $url = $m.Matches[0].Value } else { Start-Sleep 1 }
 }
 if ($url) { Write-Output "PHONE URL: $url" } else { Write-Output "TUNNEL FAILED: see $log" }
+
+# Same Wi-Fi: use this one, no tunnel, no mobile data at all
+$lan = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } |
+    Select-Object -First 1).IPv4Address.IPAddress
+if ($lan) { Write-Output "WIFI URL (no mobile data): http://${lan}:$Port" }
