@@ -389,7 +389,7 @@ func _build_wave() -> void:
 
 func _spawn(q: Dictionary) -> void:
 	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
-	var off := -50.0 + randf() * 100.0  # 길 안에서의 좌우 자리 (가운데 기준, 길 반폭 90 안)
+	var off := -B.ENEMY_OFF + randf() * (2.0 * B.ENEMY_OFF)  # 길 안에서의 좌우 자리 (곡선 중심 기준)
 	var r0 := row_of(B.SPAWN_Y)
 	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0,
