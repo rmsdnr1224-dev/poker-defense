@@ -1,4 +1,4 @@
-# 밸런스 회귀 테스트 (백로그 5번): 봇이 여러 판을 자동 플레이해 20/26/39 통과율·클리어율을 출력
+﻿# 밸런스 회귀 테스트 (백로그 5번): 봇이 여러 판을 자동 플레이해 20/26/39 통과율·클리어율을 출력
 # 규칙·수치는 바꾸지 않는다 — 결과만 본다 (밸런스 조정은 총괄)
 #
 #   tools\balance_test.ps1                    # 기본 100판 (판당 약 11초 → 약 20분)
@@ -15,6 +15,7 @@ param(
 . "$PSScriptRoot\godot.ps1"
 # 긴 실행이라 화면에 바로 흘리면서 파일에도 남긴다 (중간 경과를 볼 수 있게)
 $LogFile = Join-Path $env:TEMP "poker-defense-balance.log"
+Remove-Item $LogFile -ErrorAction SilentlyContinue  # 옛 로그가 남아 있으면 Godot이 안 돌아도 성공으로 보인다
 & $GodotExe --headless --path $ProjectDir --script res://tools/balance_test.gd -- --games $Games --seed $Seed 2>&1 |
 	Tee-Object -FilePath $LogFile
 Write-Output "로그: $LogFile"
