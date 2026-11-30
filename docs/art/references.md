@@ -45,3 +45,4 @@
 - A2 유닛은 **1차 격자를 그린 뒤** 위 레퍼런스를 찾아 확인하는 순서가 됐다(결정 39가 작업 중에 추가됨). **A3부터는 그리기 전에 찾았다.**
 - 숙적 4명의 역사 고증 자료(비늘 갑옷·늑대 가죽·날개 투구·키다리스의 실제 생김새): 이번엔 `style-guide-v1` 2-2의 콘셉트 메모만 보고 그렸다. A5 숙적 초상 32×32 때 박물관·백과 자료로 한 번 확인하는 편이 좋겠다.
 - UI 병과 아이콘(화살 재제작): game-icons.net(검색 결과 요약만 확인)·OpenGameArt Fantasy Class Icons 계열 — 단색 실루엣 + 촉/깃 대비로 작은 크기 판독성을 높이는 기법만 참고, 이미지 반입 없음. 방패·별은 형태가 이미 명확해 유지.
+- 길 곡선(S자 재제작): 타워디펜스 경로 설계 개발 자료 (Unreal 스플라인 경로 튜토리얼·Bézier Defense·Roblox 곡선 토론) — 적이 연속 곡선(스플라인) 위를 따라가고 모서리는 Chaikin식 둥글리기로 처리하는 기법만 참고, 이미지 반입 없음 ([Unreal 포럼](https://forums.unrealengine.com/t/2051784), [Bézier Defense](https://davidedeodati.itch.io/bezier-defense))

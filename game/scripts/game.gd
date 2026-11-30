@@ -1,4 +1,4 @@
-extends Control
+﻿extends Control
 ## 게임 화면 (프로토타입 v4.1 이식). 규칙·수치는 Balance, 족보는 Poker.
 ## 화면 배치 (결정 18·20): 논리 24/333/70 × 배율 3 = HUD 72 / 전장 720×999 / 패널 210.
 ## 합 1281 > 뷰포트 1280 이라 패널 맨 아래 1px은 잘림 (중요한 것을 두지 않음).
@@ -307,7 +307,8 @@ func _empty_cells() -> Array:  # 벽 가까운 줄, 왼쪽 칸부터
 	return out
 
 
-## 근접은 길 바로 옆, 원거리는 가운데, 마법은 바깥 (점수가 같으면 앞 칸 = 프로토타입의 안정 정렬 첫 원소)
+## 자동 배치 (결정 74): 적이 나오는 아래쪽 길목부터 채운다 — 적을 가장 먼저·가장 오래 때리는 자리.
+## 가로는 병과별로: 근접은 길 바로 옆, 원거리는 한 칸 밖, 마법은 두 칸 밖 (점수가 같으면 앞 칸)
 func _best_cell(role: String):
 	var pref: int = B.ROLES.find(role)
 	var best = null
@@ -315,7 +316,7 @@ func _best_cell(role: String):
 	for c in _empty_cells():
 		var sl: int = side_l(c.y)
 		var d: int = sl - 1 - c.x if c.x < sl else c.x - sl
-		var score: float = c.y * 0.5 + absi(d - pref) * 3.0
+		var score: float = (B.ROWS - 1 - c.y) * 0.5 + absi(d - pref) * 3.0
 		if score < best_score:
 			best_score = score
 			best = c
@@ -390,7 +391,7 @@ func _spawn(q: Dictionary) -> void:
 	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
 	var off := -50.0 + randf() * 100.0  # 길 안에서의 좌우 자리 (가운데 기준, 길 반폭 90 안)
 	var r0 := row_of(B.SPAWN_Y)
-	enemies.append({"x": path_cx(r0) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
+	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0,
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
@@ -518,6 +519,22 @@ static func path_cx(r: int) -> float:
 	return path_l(r) + B.PATH_W * B.CELL / 2.0
 
 
+## 길 중심선 x(y): 두 줄마다 하나인 중심값(path_cx)을 앵커로 y에 대한 연속 3차 곡선(Catmull-Rom, 양끝 기울기 0).
+## 적 이동·길 띠 그리기가 모두 이 함수를 쓴다. 앵커 = 두 줄 쌍의 한가운데 (쌍 안에서는 칸 구멍과 거의 일치)
+static func path_x(y: float) -> float:
+	var n := B.ROWS / 2
+	var t := clampf((y - B.TOP - B.CELL) / (2.0 * B.CELL), 0.0, n - 1.0)
+	var k := mini(floori(t), n - 2)
+	var u := t - k
+	var p0 := path_cx(2 * k)
+	var p1 := path_cx(2 * k + 2)
+	var m0 := 0.0 if k == 0 else (p1 - path_cx(2 * k - 2)) / 2.0
+	var m1 := 0.0 if k + 1 == n - 1 else (path_cx(2 * k + 4) - p0) / 2.0
+	var u2 := u * u
+	var u3 := u2 * u
+	return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * p1 + (u3 - u2) * m1
+
+
 static func col_x(c: int, r: int) -> float:
 	var s := side_l(r)
 	return c * B.CELL + B.CELL / 2 if c < s else path_r(r) + (c - s) * B.CELL + B.CELL / 2
@@ -552,7 +569,7 @@ func _wave_step(dt: float) -> void:
 	for e in enemies:
 		if e.y > B.WALL_Y + 14:
 			e.y -= e.spd * dt
-			e.x = move_toward(e.x, path_cx(row_of(e.y)) + e.off, e.spd * dt * 1.6)
+			e.x = move_toward(e.x, path_x(e.y) + e.off, e.spd * dt * 1.6)
 		else:
 			wall -= e.atk * dt
 			Sfx.play("hit")  # 칩벽 피격 (sfx.gd GAP 으로 초당 1회 이하)
@@ -808,34 +825,6 @@ func _fv(r: int, i: int) -> int:
 	return ((B.COLS + i) * 5 + r * 3) % B.FLOOR_VARIANTS
 
 
-## 길이 꺾이는 줄의 직각 모서리를 기울기 1:2 사선으로 깎는다 (결정 71)
-## 사선이 위아래로 한 줄씩 뻗고 꺾임은 2줄마다라, 사선끼리 맞닿아 끊김 없는 S자가 된다.
-## 바깥 직각(길 쪽)은 바닥 타일로 덮고, 안쪽 직각(배치 칸 쪽)은 길 타일로 채운다 — 네 모서리 전부.
-## 두 타일의 제 픽셀을 그대로 잘라 쓰므로 길 테두리(어두운 3도트)가 대각선을 따라 이어진다.
-func _bend(r: int) -> void:
-	var d := side_l(r + 1) - side_l(r)
-	if d == 0:
-		return
-	var yb := int(B.TOP / S) + 30 * (r + 1)  # 두 줄의 경계 (논리 도트)
-	var l0 := side_l(r) * 30
-	var l1 := side_l(r + 1) * 30
-	for j in B.BEND:
-		# 사인 곡선: 경계에서 가장 기울고 꺾임 꼭짓점에서 수직이 된다 → 모서리가 둥근 S자
-		var w := roundi(B.BEND / 2.0 * (1.0 - sin(PI * j / (2.0 * B.BEND))))
-		var up := yb - 1 - j  # 경계 위 도트 줄 (타일 안에서는 y = 29 - j)
-		var dn := yb + j  # 경계 아래 도트 줄 (타일 안에서는 y = j)
-		if d > 0:  # 길이 아래로 갈수록 오른쪽
-			_spr_part("map_all_floor", Vector2(l0, up), Rect2(_fv(r, 0) * 30, 29 - j, w, 1))
-			_spr_part("map_all_floor", Vector2(l1 + 60 - w, dn), Rect2(_fv(r + 1, 1) * 30 + 30 - w, j, w, 1))
-			_spr_part("map_all_road", Vector2(l1 - w, dn), Rect2(0, j, w + 5, 1))
-			_spr_part("map_all_road", Vector2(l0 + 55, up), Rect2(55 - w, 29 - j, w + 5, 1))
-		else:  # 왼쪽
-			_spr_part("map_all_floor", Vector2(l1, dn), Rect2(_fv(r + 1, 0) * 30, j, w, 1))
-			_spr_part("map_all_floor", Vector2(l0 + 60 - w, up), Rect2(_fv(r, 1) * 30 + 30 - w, 29 - j, w, 1))
-			_spr_part("map_all_road", Vector2(l0 - w, up), Rect2(0, 29 - j, w + 5, 1))
-			_spr_part("map_all_road", Vector2(l1 + 55, dn), Rect2(55 - w, j, w + 5, 1))
-
-
 ## 가운데 기준으로 그린다 (이펙트·적). 논리 격자에 맞춰 반올림해 도트가 흔들리지 않게
 func _spr_mid(name: String, mid: Vector2, fw: int, fh: int, frame := 0, mod := Color.WHITE) -> void:
 	_spr(name, (mid / S).round() - (Vector2(fw, fh) / 2.0).floor(), fw, fh, frame, mod)
@@ -876,9 +865,13 @@ func _draw_field() -> void:
 				_spr("map_all_narrow", Vector2(wx, wy) / S, 30, 30)
 			else:
 				_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
-		_spr("map_all_road", Vector2(path_l(r), wy) / S, 60, 30)
-	for r in B.ROWS - 1:  # 꺾이는 줄의 직각 모서리 깎기 (두 줄 타일이 다 깔린 뒤에)
-		_bend(r)
+		for i in B.PATH_W:  # 길 밑 바닥 (길 띠가 칸 구멍보다 어긋나는 곳이 비지 않게)
+			_spr("map_all_floor", Vector2(path_l(r) + i * B.CELL, wy) / S, 30, 30, _fv(r, i))
+	# 길 띠: 중심선 path_x(y)를 따라 도트 한 줄씩 폭 2칸(60도트)으로 쓸어 그린다 (이음선·폭 변화 없음)
+	var y0 := int(B.TOP / S)
+	for yd in 17 * 30:
+		var xl := roundi((path_x((y0 + yd + 0.5) * S) - B.PATH_W * B.CELL / 2.0) / S)
+		_spr_part("map_all_road", Vector2(xl, y0 + yd), Rect2(0, yd % 30, 60, 1))
 	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
 		for x in B.COLS:
 			f.draw_rect(Rect2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
@@ -889,7 +882,7 @@ func _draw_field() -> void:
 	if wall > 0.0:
 		_spr("wall_all_chips_%d" % stage, Vector2.ZERO, 240, 20)
 	# 적 출현 지점 표시 (코드 표시, 에셋 없음)
-	f.draw_rect(Rect2(path_l(B.ROWS - 1), B.WORLD_H - 60, B.PATH_W * B.CELL, 60), Color(0.937, 0.278, 0.435, 0.2))
+	f.draw_rect(Rect2(path_x(B.SPAWN_Y) - B.PATH_W * B.CELL / 2.0, B.WORLD_H - 60, B.PATH_W * B.CELL, 60), Color(0.937, 0.278, 0.435, 0.2))
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	if su:
 		f.draw_arc(Vector2(col_x(sel_u.x, sel_u.y), row_y(sel_u.y)), unit_stat(su, sel_u).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
