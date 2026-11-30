@@ -33,4 +33,5 @@
 ## 제안
 - 효과음 품질 올리기(선택): 지금은 자체 합성이라 소리가 단순함. 더 좋게 하려면 kenney.nl의 Casino Audio·Impact Sounds·Interface Sounds zip(CC0)을 `assets_src/external/kenney.nl/`에 넣어 주시면 같은 이름(`btn·card·swap·summon·big·slash·arrow·magic·hit·boss·over`)으로 `game/assets/sfx/`에 덮어쓰고 credits에 기록하겠습니다.
 - 배경음 후보(opengameart, 검색 요약 기준, 받기 전 각 페이지 라이선스 재확인): 시작 화면 = [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale)(RandomMind, CC0, 루프 wav) / 전투 = [Medieval: King's Feast](https://opengameart.org/content/medieval-kings-feast)(CC0, 루프) 또는 [Medieval fair [Loop]](https://opengameart.org/content/medieval-fair-loop)(Woli34, CC0). 예비: [Market Day](https://opengameart.org/content/medieval-market-day)(CC0), [Dragon Tail Tavern](https://opengameart.org/content/dragon-tail-tavern)(CC BY 4.0, 출처 표기 필요). 카지노풍은 못 찾음.
-- 꺾이는 줄의 길 모서리 타일 아트: 지금은 줄마다 길 타일을 옮겨 그려서 계단 모양입니다. 모서리 전용 타일(좌·우 꺾임 2종)을 그리면 길이 매끈하게 이어집니다.
+- (해결됨 — 결정 73에서 길 중심선을 연속 곡선으로 바꿔 계단 모양이 없어졌습니다) ~~꺾이는 줄의 길 모서리 타일 아트~~
+- 길 띠가 줄 경계에서 옆 배치 칸 가장자리를 최대 45px 덮습니다(연속 곡선 + 정수 격자의 대가, 결정 73). 눈에 걸리면 배치 격자도 줄마다 길 중심을 따라 밀어야 합니다.
