@@ -15,9 +15,6 @@ const S := 3.0  # 월드 px ÷ 논리 px. 에셋은 1배 원본이고 정수 배
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
 const MOUSE_ID := -100
 const NONE := Vector2i(-1, -1)
-## 에셋 폴더 규칙 (art/build_sprites.py 와 같은 규칙, docs/art/pixel-symbols.md 2장)
-const TEX_DIR := {"unit": "units", "enemy": "enemies", "boss": "bosses", "fx": "fx", "map": "map",
-	"wall": "map", "ui": "ui", "card": "cards"}
 
 # ---------- 상태 ----------
 var round_no := 1
@@ -798,8 +795,9 @@ func _cell_rect(x: int, y: int) -> Rect2:
 ## 에셋 1배 원본을 폴더 규칙(style-guide-v2 7-1)으로 찾아 캐시한다
 func _tex(name: String) -> Texture2D:
 	if not _tex_cache.has(name):
-		var folder: String = TEX_DIR.get(name.split("_")[0], "ui")
-		_tex_cache[name] = load("res://assets/%s/%s.png" % [folder, name])
+		# 폴더 규칙은 UI.asset_path 하나만 쓴다 — 여기에 복사해 두었더니 rankmark 가 빠져서
+		# 전장 덧그림이 조용히 안 그려졌다 (art/build_sprites.py 와 같은 규칙)
+		_tex_cache[name] = load(UI.asset_path(name))
 	return _tex_cache[name]
 
 

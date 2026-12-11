@@ -41,6 +41,12 @@ func _initialize() -> void:
 	var runs := []
 	for n in games:
 		runs.append(_play(g, smart))
+		# 판마다 프레임을 한 번 흘려 queue_free 로 지우라고 한 노드(대기 줄 버튼 등)를 실제로 지운다.
+		# 프레임을 안 흘리면 쌓이기만 해서 판이 갈수록 느려지고 300판에서는 메모리가 터졌다.
+		# paused 로 감싸 시뮬레이션·난수는 건드리지 않는다 (같은 시드 = 같은 결과 유지)
+		g.paused = true
+		await process_frame
+		g.paused = false
 		if (n + 1) % PROGRESS == 0 and n + 1 < games:  # 300판은 오래 걸려서 중간 경과를 찍는다
 			print("  ...%d/%d판, %d통과 %.1f%% (경과 %.0f초)" % [
 				n + 1, games, CHECKS[-1], _rate(runs, CHECKS[-1]), (Time.get_ticks_msec() - t0) / 1000.0])
