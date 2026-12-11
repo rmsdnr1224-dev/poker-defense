@@ -55,7 +55,7 @@ func _ready() -> void:
 		UI.skin(b, spec[2], Color("efe6cf"))
 		b.position = Vector2(56, 186 + i * 44) * UI.UI_SCALE
 		add_child(b)
-	var ver := UI.label("v0.1", 18, Color("6b7385"))
+	var ver := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 18, Color("6b7385"))
 	ver.position = Vector2(20, 410) * UI.UI_SCALE
 	ver.size = Vector2(200, 10) * UI.UI_SCALE
 	add_child(ver)
