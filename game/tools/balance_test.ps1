@@ -14,8 +14,8 @@ param(
 
 . "$PSScriptRoot\godot.ps1"
 # 긴 실행이라 화면에 바로 흘리면서 파일에도 남긴다 (중간 경과를 볼 수 있게)
-$LogFile = Join-Path $env:TEMP "poker-defense-balance.log"
-Remove-Item $LogFile -ErrorAction SilentlyContinue  # 옛 로그가 남아 있으면 Godot이 안 돌아도 성공으로 보인다
+# 판마다 새 파일: 옛 로그를 성공으로 오판하지 않고, 멈춰 있는 옛 Godot 이 파일을 잡고 있어도 막히지 않는다
+$LogFile = Join-Path $env:TEMP ("poker-defense-balance-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
 & $GodotExe --headless --path $ProjectDir --script res://tools/balance_test.gd -- --games $Games --seed $Seed 2>&1 |
 	Tee-Object -FilePath $LogFile
 Write-Output "로그: $LogFile"
