@@ -30,17 +30,17 @@ func _ready() -> void:
 		m.texture = UI.icon3("ui_all_medal", i, 12)
 		medals.add_child(m)
 	add_child(medals)
-	var logo := TextureRect.new()  # 로고 틀 200×54 (게임 이름 미정이라 글자는 아래 Label, 결정 47)
+	var logo := TextureRect.new()  # 로고 틀 200×54 (글자는 아래 Label, 결정 47)
 	logo.texture = UI.tex3("ui_all_logo_frame")
 	logo.position = Vector2(20, 76) * UI.UI_SCALE
 	add_child(logo)
-	var title := UI.label("포커디펜스", 72, UI.GOLD)
+	var title := UI.label("포커 디펜스: 네 왕", 52, UI.GOLD)
 	title.position = Vector2(20, 86) * UI.UI_SCALE
 	title.size = Vector2(200, 34) * UI.UI_SCALE
 	title.add_theme_color_override("font_outline_color", Color("1c1f28"))
 	title.add_theme_constant_override("outline_size", 8)
 	add_child(title)
-	var sub := UI.label("네 왕의 카드 전쟁 (가제)", 24, Color("efe6cf"))
+	var sub := UI.label("패를 뽑아 병사를 소환하는 디펜스", 24, Color("efe6cf"))
 	sub.position = Vector2(20, 134) * UI.UI_SCALE
 	sub.size = Vector2(200, 14) * UI.UI_SCALE
 	add_child(sub)
