@@ -204,4 +204,4 @@
 
 85. 배치·이동 중에만 격자 표시. 84번의 첫 줄 축소를 취소하고 96칸 모두 30도트로 정렬. 길과 5자리 분산은 유지. 칩벽 체력 전용 줄 48px를 위해 전장 뷰 높이 999→951px.
 
-84. **폰트 서브셋** (2026-12-16). 게임에 쓰는 글자만 남겨 폰트를 줄였다 (3.31MB → 0.17MB, 웹 첫 접속 gzip 12.5MB → 11.4MB). 원본은 `assets_src/fonts/`, 결과는 `game/fonts/`, 도구는 `game/tools/subset_fonts.py`. **화면에 나오는 글자를 새로 추가하면 이 스크립트를 다시 돌려야 한다** (안 돌리면 새 글자가 네모로 나온다). 나눔고딕은 OFL Reserved Font Name 때문에 서브셋본 이름을 `PokerDefense Sans`(`PokerDefenseSans-Bold.ttf`)로 바꿨다. 기존에 쓰던 ①②③은 원본 폰트에 없어 지금도 네모로 나온다 — 별도 수정 필요.
+84. **폰트 서브셋** (2026-12-16). 게임에 쓰는 글자만 남겨 폰트를 줄였다 (3.31MB → 0.17MB, 웹 첫 접속 gzip 12.5MB → 11.4MB). 원본은 `assets_src/fonts/`, 결과는 `game/fonts/`, 도구는 `game/tools/subset_fonts.py`. **화면에 나오는 글자를 새로 추가하면 이 스크립트를 다시 돌려야 한다** (안 돌리면 새 글자가 네모로 나온다). 나눔고딕은 OFL Reserved Font Name 때문에 서브셋본 이름을 `PokerDefense Sans`(`PokerDefenseSans-Bold.ttf`)로 바꿨다. 첫 실행 안내에 쓰던 ①②③은 원본 폰트 두 개 모두에 없어 그때까지 네모로 나오고 있었고, 같은 날 `1.` `2.` `3.` 으로 바꿨다.
