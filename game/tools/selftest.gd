@@ -53,7 +53,7 @@ func _hands() -> int:
 ## A6: 코드가 쓰는 에셋이 모두 있고 규격(프레임 크기 × 프레임 수)이 맞는지 (docs/art/ui-spec.md, style-guide-v2 1-3)
 ## 이름이 틀리거나 프레임 수가 달라지면 화면에서만 티가 나므로 여기서 잡는다
 func _assets() -> int:
-	var want := [["enemy_all_soldier_walk", 16, 16, 2], ["map_all_floor", 30, 30, 3], ["map_all_road", 60, 30, 1],
+	var want := [["enemy_all_soldier_walk", 16, 16, 2], ["map_all_floor", 240, 510, 1], ["map_all_road", 60, 510, 1],
 		["map_all_high", 30, 30, 1], ["map_all_narrow", 30, 30, 1],
 		["fx_all_rank_base", 28, 8, 10], ["fx_all_sparkle", 5, 5, 4], ["fx_all_slash", 16, 16, 4],
 		["fx_all_arrow", 8, 3, 1], ["fx_all_magic_ring", 52, 52, 5], ["fx_all_chip_shard", 3, 3, 4],
@@ -118,9 +118,44 @@ func _save_resume(sd: Node, gm: Node) -> int:
 	var fails := 0
 	var g = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
+	if g._placing():
+		fails += 1
+	g.sel_u = Vector2i(0, 0)
+	if not g._placing():
+		fails += 1
+	g.sel_u = g.NONE
+	for row in Balance.ROWS:
+		for col in Balance.COLS:
+			var rect: Rect2 = g._cell_rect(col, row).grow(g.S)
+			if rect.size.x != Balance.CELL or fmod(rect.position.x, Balance.CELL) != 0.0:
+				fails += 1
+			if g.cell_at(Vector2(g.col_x(col, row), g.row_y(row))) != Vector2i(col, row):
+				fails += 1
+	for i in 5:
+		var lane: int = g._choose_lane(0.0)
+		for enemy in g.enemies:
+			if enemy.lane == lane:
+				fails += 1
+		g.enemies.append({"lane": lane, "hp": 1.0})
+	g.enemies.clear()
 	g.round_no = 7
 	g.chips = 321
+	g._reset_stacks()
+	g.wall = 99.5
+	g._damage_stacks(342.0)
+	if g.chips_left != 100 or not g.falling_chips.is_empty():
+		fails += 1
+	for hp in range(99, -1, -1):
+		g.wall = float(hp)
+		g._damage_stacks(342.0)
+		if g.chips_left != hp or g.falling_chips.size() != 100 - hp:
+			fails += 1
+			print("FAIL 칩벽 누적 손상 ", hp)
+			break
+	g._reset_stacks()
 	g.wall = 44.0
+	g._damage_stacks(378.0)
+	var saved_heights: PackedInt32Array = g.stack_heights.duplicate()
 	g.lv["마법"] = 2
 	g.grid[3][2] = {"suit": "♥", "rank": 5, "role": "마법", "cd": 0.0, "atk_t": 0.0}
 	g._autosave()
@@ -132,6 +167,9 @@ func _save_resume(sd: Node, gm: Node) -> int:
 	gm.resume_run = true
 	var g2 = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g2)
+	if g2.chips_left != 44 or g2.stack_heights != saved_heights or not g2.falling_chips.is_empty():
+		fails += 1
+		print("FAIL 칩벽 높이 복원")
 	var u = g2.grid[3][2]
 	var ok: bool = g2.round_no == 7 and g2.chips == 321 and absf(g2.wall - 44.0) < 0.01 \
 		and g2.lv["마법"] == 2 and u != null and u.rank == 5 and u.suit == "♥" and u.role == "마법" \

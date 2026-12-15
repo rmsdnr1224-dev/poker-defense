@@ -123,15 +123,14 @@ const PATH_R := 450.0
 const WORLD_W := 720.0
 const WORLD_H := TOP + ROWS * CELL + 90.0
 const SPAWN_Y := WORLD_H - 30.0
-## 줄마다 '길 왼쪽 배치 칸 수' (굽은 길). 길 너비는 2칸 고정, 양쪽 합은 늘 COLS(6)
-## 줄 사이 변화는 최대 1칸(길이 끊기지 않게), 1~5 범위(양쪽에 배치 칸이 늘 1개 이상)
-## SIDE_L[0], SIDE_L[1] 은 3 = 칩벽(PATH_L/PATH_R) 위치와 맞춘다
-## 꺾이는 주기는 2줄에 1칸 — 90px를 180px에 걸쳐 올라가 비스듬하게 보인다
-const SIDE_L := [3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 2, 2]
+## 길 중심선 제어값 (단위: 칸). 마지막 한 줄과 출현 구간은 직선.
+const PATH_BEND := 5.5
+const PATH_END := 15.0
+const PATH_SWING := 1.2
 const PATH_W := 2  # 길 너비(칸)
 ## 특수 칸 (자리 고정). 높은 지대 = 그 칸 유닛 사거리 +1칸 / 좁은 길목 = 그 칸 유닛 피해 +20%
-const HIGH := [Vector2i(0, 3), Vector2i(5, 8), Vector2i(0, 12), Vector2i(5, 15)]
-const NARROW := [Vector2i(3, 2), Vector2i(4, 5), Vector2i(0, 9), Vector2i(4, 13)]
+const HIGH := [Vector2i(4, 1), Vector2i(2, 6), Vector2i(1, 10), Vector2i(3, 13)]
+const NARROW := [Vector2i(3, 4), Vector2i(4, 7), Vector2i(1, 12), Vector2i(2, 14)]
 const HIGH_RNG := 90.0  # = CELL, 사거리 +1칸
 const NARROW_DMG := 0.2  # 피해 +20%
 ## 줌 단계 (전장 배율). 화면 720×1280 = 논리 240×427 × 3 이므로 배율 k/3 이면 도트 1개 = 화면 k픽셀(정수)
@@ -156,6 +155,5 @@ const FX_BURST := [4, 0.08]
 const FX_ARROW_SEC := 0.12  # 화살은 1프레임, 날아가 보이는 시간 (꼬리는 코드 선)
 const SHARD_EVERY := 0.3  # 벽을 때리는 적 하나가 칩 파편을 튀기는 간격
 const RIBBON_SEC := 3.0  # 숙적 등장 리본이 떠 있는 시간
-const FLOOR_VARIANTS := 3  # map_all_floor 3변형 (칸마다 고정 배정 — 난수 안 씀)
-## 배치 칸 선 (결정 60): 논리 1px, 팔레트 02 외곽선 색, 낮은 불투명도로 늘 보이게
-const GRID_LINE := Color("1c1f2859")
+## 배치·이동 중에만 표시하는 1도트 격자
+const GRID_LINE := Color("7fe0c940")

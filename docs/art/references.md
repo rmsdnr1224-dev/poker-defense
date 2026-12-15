@@ -45,4 +45,10 @@
 - A2 유닛은 **1차 격자를 그린 뒤** 위 레퍼런스를 찾아 확인하는 순서가 됐다(결정 39가 작업 중에 추가됨). **A3부터는 그리기 전에 찾았다.**
 - 숙적 4명의 역사 고증 자료(비늘 갑옷·늑대 가죽·날개 투구·키다리스의 실제 생김새): 이번엔 `style-guide-v1` 2-2의 콘셉트 메모만 보고 그렸다. A5 숙적 초상 32×32 때 박물관·백과 자료로 한 번 확인하는 편이 좋겠다.
 - UI 병과 아이콘(화살 재제작): game-icons.net(검색 결과 요약만 확인)·OpenGameArt Fantasy Class Icons 계열 — 단색 실루엣 + 촉/깃 대비로 작은 크기 판독성을 높이는 기법만 참고, 이미지 반입 없음. 방패·별은 형태가 이미 명확해 유지.
+- 전장 흙길 — 기존 A4 Slynyrd Top Down Tiles의 반복 완화 기법 참고. 510행에 풀과 자갈을 분산하고 중앙은 비움.
 - 길 곡선(S자 재제작): 타워디펜스 경로 설계 개발 자료 (Unreal 스플라인 경로 튜토리얼·Bézier Defense·Roblox 곡선 토론) — 적이 연속 곡선(스플라인) 위를 따라가고 모서리는 Chaikin식 둥글리기로 처리하는 기법만 참고, 이미지 반입 없음 ([Unreal 포럼](https://forums.unrealengine.com/t/2051784), [Bézier Defense](https://davidedeodati.itch.io/bezier-defense))
+
+- 전장 HUD — Interface In Game의 In game / Strategy 분류 확인. 칩은 금색, 벽은 잔량 막대, 숙적은 별도 행으로 구분. https://interfaceingame.com/screenshots
+- 전장 초원 — A4에 기록한 Slynyrd Top Down Tiles의 반복 완화 기법 적용. 길가와 외곽에 잎과 돌을 묶고 배치 칸 중앙은 비움.
+- A85 — A4 칩벽의 면 타원과 띠를 16px 폭에 적용. 기존 타일 반복 완화 기법으로 외곽에 침엽수·활엽수·어린 나무를 분산.
+- A86 — A4 칩 작도 원칙 유지. 12×8 윗면과 3px 옆면을 겹쳐 20더미로 구성하고 체력에 맞춰 개별 낙하.

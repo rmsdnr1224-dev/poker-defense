@@ -1,12 +1,14 @@
 ﻿extends Control
 ## 게임 화면 (프로토타입 v4.1 이식). 규칙·수치는 Balance, 족보는 Poker.
-## 화면 배치 (결정 18·20): 논리 24/333/70 × 배율 3 = HUD 72 / 전장 720×999 / 패널 210.
+## 화면 배치 (결정 18·20): 논리 40/317/70 × 배율 3 = HUD 120 / 전장 720×951 / 패널 210.
 ## 합 1281 > 뷰포트 1280 이라 패널 맨 아래 1px은 잘림 (중요한 것을 두지 않음).
 ## 전투는 계산식 판정, 고정 시간 간격(1/60초)으로 진행.
 
 const B := preload("res://scripts/balance.gd")
-const HUD_H := 72.0  # 논리 24
-const VIEW := Vector2(720, 999)  # 전장 = 논리 240×333
+const TOP_BAR_H := 72.0
+const HUD_H := TOP_BAR_H + 48.0
+const WALL_BAR_W := 432.0
+const VIEW := Vector2(720, 951)
 const FIELD_Y := HUD_H
 const PANEL_Y := FIELD_Y + VIEW.y  # 1071
 const PANEL_H := 210.0  # 논리 70 (맨 아래 1px 잘림)
@@ -73,6 +75,7 @@ var font: Font
 var round_lbl: Label
 var chip_lbl: Label
 var wall_lbl: Label
+var wall_meter: ColorRect
 var pause_btn: Button
 var speed_btn: Button
 var field: Control
@@ -116,6 +119,88 @@ const TUT := [["1. 카드 고르기", "카드 창에서 카드를 눌러 패를 
 몰려오는 적에게서 성벽을 지켜요!"]]
 
 
+# 칩 20더미 × 5개. 맨 위 칩은 12×8, 그 아래는 옆면 3픽셀씩 노출.
+const STACKS := 20
+const LAYERS := 5
+const FALL_TIME := 0.52
+var stack_heights := PackedInt32Array()
+var chips_left := 0
+var falling_chips: Array[Vector3] = []  # 더미 번호, 시작 높이, 경과 시간
+
+
+func _reset_stacks() -> void:
+	stack_heights.resize(STACKS)
+	stack_heights.fill(LAYERS)
+	chips_left = STACKS * LAYERS
+	falling_chips.clear()
+
+
+func _chip_target() -> int:
+	return ceili(clampf(wall, 0.0, B.WALL_HP) * (STACKS * LAYERS) / B.WALL_HP)
+
+
+func _restore_stacks(saved: Variant) -> void:
+	if saved is Array and saved.size() == STACKS:
+		var heights := PackedInt32Array()
+		var total := 0
+		for value in saved:
+			if not (value is int or value is float) or value < 0 or value > LAYERS:
+				break
+			heights.append(int(value))
+			total += int(value)
+		if heights.size() == STACKS and total == _chip_target():
+			stack_heights = heights
+			chips_left = total
+			return
+	# 이전 저장에는 높이 정보가 없으므로 중앙 피격으로 복원한다.
+	_damage_stacks(B.WORLD_W * 0.5, false)
+
+
+func _damage_stacks(hit_x: float, animate := true) -> void:
+	var target := _chip_target()
+	var hit_column := hit_x / (12.0 * S) - 0.5
+	while chips_left > target:
+		var best := -1
+		var best_score := INF
+		for i in STACKS:
+			if stack_heights[i] == 0:
+				continue
+			# 피격 위치부터 시작하되, 옆에 더 높은 더미가 있으면 그쪽으로 퍼진다.
+			var score := absf(i - hit_column) + (LAYERS - stack_heights[i]) * 2.75
+			if score < best_score:
+				best = i
+				best_score = score
+		if best < 0:
+			break
+		if animate:
+			falling_chips.append(Vector3(best, (LAYERS - stack_heights[best]) * 3, 0))
+		stack_heights[best] -= 1
+		chips_left -= 1
+
+
+func _draw_stacks() -> void:
+	for i in stack_heights.size():
+		var height := stack_heights[i]
+		if height > 0:
+			var y := (LAYERS - height) * 3
+			_spr_part("wall_all_chips_1", Vector2(i * 12, y), Rect2(i * 12, 0, 12, 20 - y))
+
+
+func _draw_falling_chips() -> void:
+	var sheet := _tex("wall_all_chips_1")
+	if sheet == null:
+		return
+	for chip in falling_chips:
+		var t := chip.z / FALL_TIME
+		var drift := 1.0 if int(chip.x + chip.y) % 2 == 0 else -1.0
+		var x := clampf(chip.x * 12 + drift * 12 * t, 0.0, 228.0)
+		var y := chip.y + 62.0 * t * t - 9.0 * t
+		var h := roundf(2.0 + 6.0 * absf(cos(t * TAU)))
+		var dest := Rect2(Vector2(roundf(x), roundf(y + 4 - h / 2)) * S, Vector2(12, h) * S)
+		var tint := Color(1, 1, 1, 1.0 - smoothstep(0.65, 1.0, t))
+		field.draw_texture_rect_region(sheet, dest, Rect2(chip.x * 12, 0, 12, 8), tint)
+
+
 func _ready() -> void:
 	theme = UI.theme()
 	font = ThemeDB.fallback_font
@@ -153,6 +238,7 @@ func new_game() -> void:
 	round_no = 1
 	chips = B.START_CHIPS
 	wall = B.WALL_HP
+	_reset_stacks()
 	lv = {"근접": 0, "원거리": 0, "마법": 0}
 	grid = []
 	for y in B.ROWS:
@@ -201,7 +287,7 @@ func start_prep() -> void:
 func _autosave() -> void:
 	if not autosave:
 		return
-	SaveData.save_run({"round": round_no, "chips": chips, "wall": wall, "lv": lv, "grid": grid,
+	SaveData.save_run({"round": round_no, "chips": chips, "wall": wall, "stacks": Array(stack_heights), "lv": lv, "grid": grid,
 		"deck": deck, "hand": hand, "card_st": card_st, "pending": pending, "summoned": summoned})
 
 
@@ -228,6 +314,7 @@ func _resume(run: Dictionary) -> bool:
 	round_no = int(run.round)
 	chips = int(run.chips)
 	wall = float(run.wall)
+	_restore_stacks(run.get("stacks", []))
 	for r in B.ROLES:
 		lv[r] = int(run.lv.get(r, 0))
 	for y in B.ROWS:
@@ -348,6 +435,7 @@ func start_wave() -> void:
 		shake = SHAKE_SEC
 	sel_p = -1
 	sel_p_pick = false
+	sel_u = NONE
 	phase = "wave"
 	wave_t = 0.0
 	card_open = false
@@ -401,8 +489,7 @@ func _build_wave() -> void:
 func _spawn(q: Dictionary) -> void:
 	var hp: float = enemy_hp(round_no) * (B.BOSS_X[round_no] if q.boss else 1.0)
 	var off := -B.ENEMY_OFF + randf() * (2.0 * B.ENEMY_OFF)  # 길 안에서의 좌우 자리 (곡선 중심 기준)
-	var r0 := row_of(B.SPAWN_Y)
-	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
+	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "lane": -1, "y": B.SPAWN_Y, "hp": hp, "max": hp,
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0, "arm": enemy_armor(round_no, q.boss),
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
@@ -471,6 +558,8 @@ func cell_at(w: Vector2):
 func on_field(w: Vector2) -> void:
 	var c = cell_at(w)
 	if c == null:
+		sel_p = -1
+		sel_p_pick = false
 		sel_u = NONE
 		render()
 		return
@@ -511,11 +600,36 @@ func on_field(w: Vector2) -> void:
 
 ## 굽은 길: 줄마다 길 위치가 다르다 (격자는 줄마다 6칸 직사각형 그대로)
 static func side_l(r: int) -> int:
-	return B.SIDE_L[clampi(r, 0, B.ROWS - 1)]
+	var center := path_x(B.TOP + (clampi(r, 0, B.ROWS - 1) + 0.5) * B.CELL)
+	return roundi(center / B.CELL - B.PATH_W * 0.5)
 
 
 static func row_of(y: float) -> int:
 	return clampi(floori((y - B.TOP) / B.CELL), 0, B.ROWS - 1)
+
+
+# 칩벽 앞 2줄에서만 길을 펼치고 첫 줄의 배치 칸 수는 유지한다.
+const MOUTH_EXTRA := 12  # 한쪽 추가 폭 (논리 도트)
+const LANE_STEP := 15.0 * S
+
+
+static func _flare(y: float) -> float:
+	return 1.0 - smoothstep(B.WALL_Y + 14.0, B.TOP + B.CELL * 2.0, y)
+
+
+func _choose_lane(off: float) -> int:
+	var counts := [0, 0, 0, 0, 0]
+	for other in enemies:
+		if other.lane >= 0 and other.hp > 0:
+			counts[other.lane] += 1
+	var best := 2
+	var cost := INF
+	for i in 5:
+		var score := float(counts[i]) * B.WORLD_W + absf((i - 2) * LANE_STEP - off)
+		if score < cost:
+			best = i
+			cost = score
+	return best
 
 
 static func path_l(r: int) -> float:
@@ -523,32 +637,24 @@ static func path_l(r: int) -> float:
 
 
 static func path_r(r: int) -> float:
-	return path_l(r) + B.PATH_W * B.CELL
+	return B.WORLD_W - (B.COLS - side_l(r)) * B.CELL
 
 
-static func path_cx(r: int) -> float:
-	return path_l(r) + B.PATH_W * B.CELL / 2.0
-
-
-## 길 중심선 x(y): 두 줄마다 하나인 중심값(path_cx)을 앵커로 y에 대한 연속 3차 곡선(Catmull-Rom, 양끝 기울기 0).
-## 적 이동·길 띠 그리기가 모두 이 함수를 쓴다. 앵커 = 두 줄 쌍의 한가운데 (쌍 안에서는 칸 구멍과 거의 일치)
+## 벽에서 오른쪽 굽이까지, 다시 왼쪽 입구까지 기울기 0으로 연결한다.
+## 적 이동, 길 렌더링, 배치 칸이 같은 중심선을 사용한다.
 static func path_x(y: float) -> float:
-	var n := B.ROWS / 2
-	var t := clampf((y - B.TOP - B.CELL) / (2.0 * B.CELL), 0.0, n - 1.0)
-	var k := mini(floori(t), n - 2)
-	var u := t - k
-	var p0 := path_cx(2 * k)
-	var p1 := path_cx(2 * k + 2)
-	var m0 := 0.0 if k == 0 else (p1 - path_cx(2 * k - 2)) / 2.0
-	var m1 := 0.0 if k + 1 == n - 1 else (path_cx(2 * k + 4) - p0) / 2.0
-	var u2 := u * u
-	var u3 := u2 * u
-	return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * p1 + (u3 - u2) * m1
+	var row := clampf((y - B.TOP) / B.CELL, 0.0, B.PATH_END)
+	var offset: float
+	if row < B.PATH_BEND:
+		offset = 0.5 * (1.0 - cos(PI * row / B.PATH_BEND))
+	else:
+		offset = cos(PI * (row - B.PATH_BEND) / (B.PATH_END - B.PATH_BEND))
+	return B.WORLD_W * 0.5 + B.PATH_SWING * B.CELL * offset
 
 
 static func col_x(c: int, r: int) -> float:
 	var s := side_l(r)
-	return c * B.CELL + B.CELL / 2 if c < s else path_r(r) + (c - s) * B.CELL + B.CELL / 2
+	return (c + 0.5 + (0 if c < s else B.PATH_W)) * B.CELL
 
 
 static func row_y(r: int) -> float:
@@ -580,9 +686,17 @@ func _wave_step(dt: float) -> void:
 	for e in enemies:
 		if e.y > B.WALL_Y + 14:
 			e.y -= e.spd * dt
-			e.x = move_toward(e.x, path_x(e.y) + e.off, e.spd * dt * 1.6)
+			var spread := _flare(e.y)
+			var offset: float = e.off
+			if spread > 0.0:
+				if e.lane < 0:
+					e.lane = _choose_lane(e.off)
+				var spacing := LANE_STEP * (0.5 if e.boss else 1.0)
+				offset = lerpf(offset, (e.lane - 2) * spacing, spread)
+			e.x = move_toward(e.x, path_x(e.y) + offset, e.spd * dt * 1.6)
 		else:
 			wall -= e.atk * dt
+			_damage_stacks(e.x)
 			Sfx.play("hit")  # 칩벽 피격 (sfx.gd GAP 으로 초당 1회 이하)
 			e.shard -= dt  # 벽 피격 칩 파편 (난수를 쓰지 않아 봇 테스트 결과가 달라지지 않는다)
 			if e.shard <= 0.0:
@@ -671,6 +785,13 @@ func _process(delta: float) -> void:
 	var dt := minf(0.05, delta)
 	clock += dt
 	if not paused:  # 일시정지: 시간만 멈추고 배치·업그레이드·카드 조작은 가능
+		for i in range(falling_chips.size() - 1, -1, -1):
+			var drop := falling_chips[i]
+			drop.z += dt
+			if drop.z >= FALL_TIME:
+				falling_chips.remove_at(i)
+			else:
+				falling_chips[i] = drop
 		acc += dt
 		while acc >= FIXED_DT:
 			acc -= FIXED_DT
@@ -802,8 +923,37 @@ func _text(pos: Vector2, s: String, fs: int, color: Color, outline := 0) -> void
 	field.draw_string(font, base, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 
 
+func _placing() -> bool:
+	return phase != "over" and (sel_u != NONE or (sel_p >= 0 and sel_p < pending.size()))
+
+
+# 칸마다 3도트 선과 3도트 공백을 5회 반복한다. 교차점은 비워 둔다.
+func _draw_placement_grid() -> void:
+	var lines := PackedVector2Array()
+	for r in range(B.ROWS + 1):
+		var above := maxi(0, r - 1)
+		var below := mini(r, B.ROWS - 1)
+		var left := maxf(path_l(above), path_l(below))
+		var right := minf(path_r(above), path_r(below))
+		var y := B.TOP + r * B.CELL
+		for col in range(B.COLS + B.PATH_W):
+			var x := col * B.CELL
+			var horizontal := x < left or x >= right
+			var vertical := r < B.ROWS and col > 0 and (x <= path_l(r) or x >= path_r(r))
+			for k in 5:
+				var start := (2 + k * 6) * S
+				if horizontal:
+					lines.append(Vector2(x + start, y + S * 0.5))
+					lines.append(Vector2(x + start + 3 * S, y + S * 0.5))
+				if vertical:
+					lines.append(Vector2(x + S * 0.5, y + start))
+					lines.append(Vector2(x + S * 0.5, y + start + 3 * S))
+	field.draw_multiline(lines, B.GRID_LINE, S)
+
+
 func _cell_rect(x: int, y: int) -> Rect2:
-	return Rect2(col_x(x, y) - B.CELL / 2 + 3, row_y(y) - B.CELL / 2 + 3, B.CELL - 6, B.CELL - 6)
+	var width := B.CELL
+	return Rect2(col_x(x, y) - width / 2, row_y(y) - B.CELL / 2, width, B.CELL).grow(-S)
 
 
 ## 에셋 1배 원본을 폴더 규칙(style-guide-v2 7-1)으로 찾아 캐시한다
@@ -832,11 +982,6 @@ func _spr_part(name: String, pos: Vector2, src: Rect2) -> void:
 		field.draw_texture_rect_region(t, Rect2(pos * S, src.size * S), src)
 
 
-## 길 밑 바닥 타일 변형 (배치 칸과 같은 방식 — 칸마다 고정, 난수 안 씀). i = 길의 왼/오른 칸
-func _fv(r: int, i: int) -> int:
-	return ((B.COLS + i) * 5 + r * 3) % B.FLOOR_VARIANTS
-
-
 ## 가운데 기준으로 그린다 (이펙트·적). 논리 격자에 맞춰 반올림해 도트가 흔들리지 않게
 func _spr_mid(name: String, mid: Vector2, fw: int, fh: int, frame := 0, mod := Color.WHITE) -> void:
 	_spr(name, (mid / S).round() - (Vector2(fw, fh) / 2.0).floor(), fw, fh, frame, mod)
@@ -860,49 +1005,46 @@ func _unit_sheet(u: Dictionary) -> Array:
 	return ["idle", int(clock / B.IDLE_MS) % 2]
 
 
+func _tile_origin(cv: Vector2i) -> Vector2:
+	return (Vector2(col_x(cv.x, cv.y), row_y(cv.y)) - Vector2.ONE * B.CELL * 0.5) / S
+
+
 func _draw_field() -> void:
 	var f := field
 	f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color("0f131c"))
 	var jit := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * SHAKE_PX * (shake / SHAKE_SEC)
 	f.draw_set_transform((_off() - cam * cam_s + jit).round(), 0, Vector2(cam_s, cam_s))
-	# 바닥 타일 30×30 (칸과 같은 크기, 3변형을 칸마다 고정 배정) + 길 타일 60×30 세로 반복
-	for r in 17:  # TOP(60) 부터 아래 여백까지 = 16줄 + 적 출현 띠 1줄
-		var wy: float = B.TOP + r * B.CELL
-		for c in B.COLS:
-			var wx := col_x(c, r) - B.CELL / 2
-			var cv := Vector2i(c, r)
-			if cv in B.HIGH:  # 특수 칸은 바닥 타일 대신 전용 타일
-				_spr("map_all_high", Vector2(wx, wy) / S, 30, 30)
-			elif cv in B.NARROW:
-				_spr("map_all_narrow", Vector2(wx, wy) / S, 30, 30)
-			else:
-				_spr("map_all_floor", Vector2(wx, wy) / S, 30, 30, (c * 5 + r * 3) % B.FLOOR_VARIANTS)
-		for i in B.PATH_W:  # 길 밑 바닥 (길 띠가 칸 구멍보다 어긋나는 곳이 비지 않게)
-			_spr("map_all_floor", Vector2(path_l(r) + i * B.CELL, wy) / S, 30, 30, _fv(r, i))
-	# 길 띠: 중심선 path_x(y)를 따라 도트 한 줄씩 폭 2칸(60도트)으로 쓸어 그린다 (이음선·폭 변화 없음)
+	# 연속 초원 위에 투명한 특수 칸만 겹친다.
+	_spr("map_all_floor", Vector2(0, B.TOP / S), 240, 510)
+	for cv in B.HIGH:
+		_spr("map_all_high", _tile_origin(cv), 30, 30)
+	for cv in B.NARROW:
+		_spr("map_all_narrow", _tile_origin(cv), 30, 30)
+	if _placing():
+		_draw_placement_grid()
+	# 길 양옆 풀과 자갈은 원본 비율을 유지하고 가운데 흙만 이어 붙인다.
 	var y0 := int(B.TOP / S)
 	for yd in 17 * 30:
 		var xl := roundi((path_x((y0 + yd + 0.5) * S) - B.PATH_W * B.CELL / 2.0) / S)
-		_spr_part("map_all_road", Vector2(xl, y0 + yd), Rect2(0, yd % 30, 60, 1))
-	for y in B.ROWS:  # 배치 칸 선: 늘 희미하게 보이게 (결정 60). 선택 시 강조는 아래에서 밝게
-		for x in B.COLS:
-			f.draw_rect(Rect2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL),
-				B.GRID_LINE, false, S)
-	# 칩벽: 체력 구간 4단계 (1=100~76 / 2=75~51 / 3=50~26 / 4=25~1)
-	var w := wall / B.WALL_HP
-	var stage: int = 1 if w > 0.75 else 2 if w > 0.5 else 3 if w > 0.25 else 4
-	if wall > 0.0:
-		_spr("wall_all_chips_%d" % stage, Vector2.ZERO, 240, 20)
-	# 적 출현 지점 표시 (코드 표시, 에셋 없음)
-	f.draw_rect(Rect2(path_x(B.SPAWN_Y) - B.PATH_W * B.CELL / 2.0, B.WORLD_H - 60, B.PATH_W * B.CELL, 60), Color(0.937, 0.278, 0.435, 0.2))
+		var pad := roundi(MOUTH_EXTRA * _flare((y0 + yd + 0.5) * S))
+		if pad == 0:
+			_spr_part("map_all_road", Vector2(xl, y0 + yd), Rect2(0, yd, 60, 1))
+		else:
+			_spr_part("map_all_road", Vector2(xl - pad, y0 + yd), Rect2(0, yd, 30, 1))
+			_spr_part("map_all_road", Vector2(xl + 30 - pad, y0 + yd), Rect2(30 - pad, yd, pad * 2, 1))
+			_spr_part("map_all_road", Vector2(xl + 30 + pad, y0 + yd), Rect2(30, yd, 30, 1))
+	_draw_stacks()
+	# 흙길 안쪽에서 위로 흐르는 2단 표식. 적보다 먼저 그린다.
+	var entry := Vector2(path_x(B.SPAWN_Y), B.WORLD_H - 51)
+	for tier in 2:
+		var glow := 0.45 + 0.25 * sin(clock * TAU + tier * PI)
+		for step in range(-4, 5):
+			var tip := entry + Vector2(step * S, (tier * 7 + absi(step)) * S)
+			f.draw_rect(Rect2(tip, Vector2(S, 2 * S)), Color("ffe08a", glow))
 	var su = grid[sel_u.y][sel_u.x] if sel_u != NONE else null
 	if su:
 		f.draw_arc(Vector2(col_x(sel_u.x, sel_u.y), row_y(sel_u.y)), unit_stat(su, sel_u).rng, 0, TAU, 96, Color(1, 1, 1, 0.4), 2)
-	if sel_p >= 0 or sel_u != NONE:  # 놓을 수 있는 칸 표시
-		for y in B.ROWS:
-			for x in B.COLS:
-				if grid[y][x] == null:
-					f.draw_rect(_cell_rect(x, y), Color(1, 1, 1, 0.08))
+
 	for y in B.ROWS:
 		for x in B.COLS:
 			var u = grid[y][x]
@@ -918,9 +1060,9 @@ func _draw_field() -> void:
 			_spr("rankmark_all_%s" % B.TAG[u.rank].to_lower(), o + Vector2(3, 3), 24, 24)
 			var edge := _edge_col(u.rank)
 			if edge.a > 0:  # 등급 테두리 — 논리 1px (셰이더 실루엣 테두리는 백로그 15번)
-				f.draw_rect(Rect2((o + Vector2(2, 2)) * S, Vector2(26, 26) * S), edge, false, S)
+				f.draw_rect(_cell_rect(x, y).grow(-S), edge, false, S)
 			if sel_u == Vector2i(x, y):
-				f.draw_rect(Rect2((o + Vector2(1, 1)) * S, Vector2(28, 28) * S), Color.WHITE, false, S)
+				f.draw_rect(_cell_rect(x, y), Color.WHITE, false, S)
 			if spark.has(Vector2i(x, y)):  # 소환 직후 받침 반짝임 (3곳, 시점 어긋나게)
 				for k in 3:
 					_spr("fx_all_sparkle", o + Vector2(5 + k * 9, 22 + (k % 2) * 3), 5, 5,
@@ -929,6 +1071,8 @@ func _draw_field() -> void:
 			var ph := fmod(clock + (x + y) * 0.37, period) if period > 0 else -1.0
 			if ph >= 0.0 and ph < B.SPARKLE_SHOW:  # 반짝임 5×5 (칸마다 시점 어긋나게)
 				_spr("fx_all_sparkle", o + Vector2(17, 4), 5, 5, _anim(ph, B.FX_SPARKLE))
+	# 벽에 겹친 일반 적은 자리별 합산 체력과 수량으로 표시한다.
+	var groups := {}
 	for e in enemies:
 		var sz := 48 if e.boss else 16
 		var mod := Color(1.8, 1.8, 1.8) if e.hit > 0 else Color.WHITE  # 피격 번쩍
@@ -940,13 +1084,26 @@ func _draw_field() -> void:
 			_text(Vector2(e.x, e.y + sz * S / 2 + 14), B.RIVAL[e.suit], 18, Color.WHITE, 4)
 		else:
 			_spr_mid("enemy_all_soldier_walk", mid, sz, sz, _anim(clock + e.x * 0.01, [2, B.WALK_MS]), mod)
+		if not e.boss and e.y <= B.WALL_Y + 14:
+			var group: Vector3 = groups.get(e.lane, Vector3.ZERO)
+			groups[e.lane] = group + Vector3(e.hp, e.max, 1)
+			continue
 		# 체력 막대도 논리 픽셀 격자에 맞춘다 (폭은 그림이 실제로 차지하는 만큼 = 캔버스의 0.7)
 		var bw := roundf(sz * 0.7) * S
 		var bx := roundf(e.x / S) * S - bw / 2
 		var by := (roundf(e.y / S) - sz / 2.0 - 3) * S
 		f.draw_rect(Rect2(bx, by, bw, 2 * S), Color.BLACK)
 		f.draw_rect(Rect2(bx, by, floorf(bw * maxf(0, e.hp / e.max) / S) * S, 2 * S), UI.GREEN)
+	for lane in groups:
+		var stats: Vector3 = groups[lane]
+		var center := B.WORLD_W * 0.5 + (int(lane) - 2) * LANE_STEP
+		var bar := Vector2(center - 5 * S, B.TOP + 12 * S)
+		f.draw_rect(Rect2(bar, Vector2(11, 2) * S), Color.BLACK)
+		f.draw_rect(Rect2(bar, Vector2(ceilf(11 * stats.x / stats.y), 2) * S), UI.GREEN)
+		if stats.z > 1:
+			_text(Vector2(center, bar.y + 18), "×%d" % int(stats.z), 17, Color.WHITE, 4)
 	_draw_fx()
+	_draw_falling_chips()
 	f.draw_set_transform(Vector2.ZERO)
 	if flash > 0:
 		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(UI.GOLD, flash * 0.25))
@@ -1026,10 +1183,18 @@ static func stage_of(r: int) -> int:
 
 func refresh_hud() -> void:
 	var k := (round_no - 1) % 13 + 1
-	var boss := (" 숙적 " + "".join(B.BOSS[round_no])) if B.BOSS.has(round_no) else ""
-	round_lbl.text = "%d단계 · R%d (%s%s)" % [stage_of(round_no), round_no, Poker.face(14 if k == 1 else k), boss]
+	var boss := ("숙적 " + "".join(B.BOSS[round_no])) if B.BOSS.has(round_no) else ""
+	var face := Poker.face(14 if k == 1 else k)
+	round_lbl.text = "%d단계   R%d · %s" % [stage_of(round_no), round_no, face]
+	if not boss.is_empty():
+		round_lbl.text += "\n" + boss
+	round_lbl.add_theme_color_override("font_color", UI.TEXT if boss.is_empty() else Color("ffe08a"))
 	chip_lbl.text = "칩 %d" % chips
-	wall_lbl.text = "벽 %d" % ceili(wall)
+	wall_lbl.text = "%d / %d" % [maxi(0, ceili(wall)), int(B.WALL_HP)]
+	var ratio := clampf(wall / B.WALL_HP, 0.0, 1.0)
+	wall_meter.size.x = ceilf(WALL_BAR_W * ratio / S) * S
+	wall_meter.color = UI.RED if ratio <= 0.25 else (UI.GOLD if ratio <= 0.5 else Color("7fe0c9"))
+	wall_lbl.add_theme_color_override("font_color", Color("f59a8a") if ratio <= 0.25 else Color("fff8e7"))
 	var cnt := {"근접": 0, "원거리": 0, "마법": 0}
 	for row in grid:
 		for u in row:
@@ -1262,26 +1427,48 @@ func _hbox(gap: int, h := 0.0) -> HBoxContainer:
 	return b
 
 
+func _build_wall_bar() -> void:
+	var strip := ColorRect.new()
+	strip.color = Color("0e1014")
+	_place(strip, Vector2(0, TOP_BAR_H), Vector2(720, 45))
+	_place(_icon("ui_all_hud", 1, 12), Vector2(12, 76), Vector2(36, 36))
+	_place(_left("칩벽", 24, Color("efe6cf")), Vector2(54, 72), Vector2(60, 45))
+	var track := ColorRect.new()
+	track.color = Color("454b5a")
+	_place(track, Vector2(120, 84), Vector2(WALL_BAR_W, 21))
+	wall_meter = ColorRect.new()
+	wall_meter.mouse_filter = MOUSE_FILTER_IGNORE
+	track.add_child(wall_meter)
+	wall_meter.size = track.size
+	for i in range(1, 4):
+		var tick := ColorRect.new()
+		tick.color = Color("0e101499")
+		_place(tick, track.position + Vector2(i * WALL_BAR_W / 4, 0), Vector2(S, 21))
+	wall_lbl = UI.label("", 27, Color("fff8e7"))
+	_place(wall_lbl, Vector2(558, 72), Vector2(156, 45))
+
+
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.color = UI.BG
 	_place(bg, Vector2.ZERO, Vector2(720, 1280))
 	# ---- 상단 HUD ----
 	var hud_bg := ColorRect.new()
-	hud_bg.color = Color("1d2230")
+	hud_bg.color = Color("1c1f28")
 	_place(hud_bg, Vector2.ZERO, Vector2(720, HUD_H))
+	var trim := ColorRect.new()
+	trim.color = Color("8a6510")
+	_place(trim, Vector2(0, HUD_H - S), Vector2(720, S))
 	var hud := _hbox(6)
-	_place(hud, Vector2(10, 0), Vector2(700, HUD_H))
+	_place(hud, Vector2(10, 0), Vector2(700, TOP_BAR_H))
 	round_lbl = _left("", 19)
 	chip_lbl = _left("", 19, UI.GOLD)
-	wall_lbl = _left("", 19, UI.GOLD)
 	round_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	hud.add_child(round_lbl)
-	for i in 2:  # HUD 아이콘 12×12 (ui_all_hud 1 칩 / 2 벽)
-		hud.add_child(_icon("ui_all_hud", i, 12))
-		var l: Label = [chip_lbl, wall_lbl][i]
-		l.custom_minimum_size.x = 56
-		hud.add_child(l)
+	hud.add_child(_icon("ui_all_hud", 0, 12))
+	chip_lbl.custom_minimum_size.x = 84
+	hud.add_child(chip_lbl)
+	_build_wall_bar()
 	# 족보는 아이콘만, 일시정지(▶/⏸ 두 상태)·설정·배속은 글자 (ui_all_hud 3 족보)
 	for spec in [["", 2, func(): help.show(), 56], ["⏸", -1, _toggle_pause, 56],
 			["설정", -1, _open_menu, 92], ["", -1, _toggle_speed, 92]]:
@@ -1292,8 +1479,8 @@ func _build_ui() -> void:
 			b.expand_icon = false
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
 		hud.add_child(b)
-	pause_btn = hud.get_child(6)
-	speed_btn = hud.get_child(8)
+	pause_btn = hud.get_child(4)
+	speed_btn = hud.get_child(6)
 
 	# ---- 전장 ----
 	field = Control.new()
@@ -1304,6 +1491,9 @@ func _build_ui() -> void:
 	_place(field, Vector2(0, FIELD_Y), VIEW)
 
 	# ---- 아래 패널 ----
+	var tray_bg := ColorRect.new()
+	tray_bg.color = Color("1c1f28")
+	_place(tray_bg, Vector2(0, PANEL_Y), Vector2(720, PANEL_H))
 	var panel := VBoxContainer.new()
 	panel.add_theme_constant_override("separation", 3)
 	_place(panel, Vector2(14, PANEL_Y), Vector2(692, PANEL_H))
