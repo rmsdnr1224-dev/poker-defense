@@ -3,11 +3,23 @@
 *.translation
 # 빌드 결과물
 build/
-# 서명 키·비밀 정보는 절대 커밋하지 않는다
+# 서명 키·비밀 정보는 절대 커밋하지 않는다 (공개 저장소)
 *.keystore
 *.jks
+*.pem
+*.p12
+*.pfx
+*.der
+id_rsa
+id_ed25519
 export_credentials.cfg
 .env
+.env.*
+*.secret
+secrets.*
+*credentials*.json
+google-services.json
+GoogleService-Info.plist
 .remember/
 
 .claude/settings.local.json

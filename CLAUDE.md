@@ -22,6 +22,7 @@
 ## 하지 않는 것
 - 게임 규칙·수치 변경 (제안은 보고서에), 프로그램 설치, 계정 생성·로그인·결제·스토어 작업
 - `docs/backlog.md`의 '막힘' 항목 시작
+- 비밀 정보 커밋: API 키·토큰·비밀번호·서명 키·유료 에셋 원본·개인정보. **저장소는 공개(public)** 이므로 올라가는 순간 사고다 (`README.md` 「보안 / 반입 금지」)
 
 ## 아트 규칙
 - 도트, 팔레트 `docs/art/poker-defense.gpl` 43색만. 제작 도구 `art/build_sprites.py` (격자 txt → `game/assets/` PNG)
