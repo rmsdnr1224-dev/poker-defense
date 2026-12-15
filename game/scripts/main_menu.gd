@@ -134,7 +134,7 @@ func _open_stats() -> void:
 클리어  %d
 최고 도달  R%d
 업그레이드  %d회
-2배속 비율  %s
+빨리감기 비율  %s
 정비 시간 사용  %s
 
 [소환한 패]" % [
@@ -152,7 +152,7 @@ func _open_setting() -> void:
 
 
 func _toggle_speed() -> void:
-	SaveData.data.speed = 2 if int(SaveData.data.speed) == 1 else 1
+	SaveData.data.speed = int(SaveData.data.speed) % 3 + 1
 	SaveData.save()
 	_sync()
 

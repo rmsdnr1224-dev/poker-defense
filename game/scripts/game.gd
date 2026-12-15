@@ -10,7 +10,7 @@ const VIEW := Vector2(720, 999)  # 전장 = 논리 240×333
 const FIELD_Y := HUD_H
 const PANEL_Y := FIELD_Y + VIEW.y  # 1071
 const PANEL_H := 210.0  # 논리 70 (맨 아래 1px 잘림)
-const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 1배속·2배속 결과가 같다
+const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 배속이 달라도 결과가 같다
 const S := 3.0  # 월드 px ÷ 논리 px. 에셋은 1배 원본이고 정수 배율(×3)로만 키운다 (결정 12)
 const TAP_MOVE := 12.0  # 이만큼 움직이면 탭이 아니라 끌기
 const MOUSE_ID := -100
@@ -565,7 +565,7 @@ func step(dt: float) -> void:
 		return
 	if phase == "wave":  # 배속 비율 기록 (웨이브 중 실시간만 — 끝 화면에서 계속 쌓이면 안 된다)
 		SaveData.stat_add("t_wave", dt)
-		if speed == 2:
+		if speed > 1:
 			SaveData.stat_add("t_fast", dt)
 	for k in speed:
 		if phase != "wave":
@@ -1143,7 +1143,7 @@ func _fill_act(u, placed: bool) -> void:
 
 func _sync_top_buttons() -> void:
 	speed_btn.text = "%d배속" % speed
-	UI.skin(speed_btn, "go" if speed == 2 else "normal", Color("efe6cf"), Vector2(6, 4))
+	UI.skin(speed_btn, "go" if speed > 1 else "normal", Color("efe6cf"), Vector2(6, 4))
 	pause_btn.text = "▶" if paused else "⏸"
 	UI.skin(pause_btn, "danger" if paused else "normal", Color("efe6cf"), Vector2(6, 4))
 
@@ -1156,7 +1156,7 @@ func _toggle_pause() -> void:
 
 
 func _toggle_speed() -> void:
-	speed = 2 if speed == 1 else 1
+	speed = speed % 3 + 1  # 1 → 2 → 3 → 1
 	_sync_top_buttons()
 
 

@@ -4,7 +4,7 @@ extends Node
 const SAVE_PATH := "user://save.json"
 
 var data := {
-	"speed": 1,  # 시작 배속 (1 / 2)
+	"speed": 1,  # 시작 배속 (1 / 2 / 3)
 	"confirm": true,  # 다시 시작 확인 창
 	"sfx_vol": 100,  # 효과음 볼륨 0~100 (0 = 꺼짐)
 	"bgm_vol": 100,  # 배경음 볼륨 0~100 (0 = 꺼짐)
@@ -38,6 +38,8 @@ func load_data() -> void:
 		elif not (v is int or v is float):
 			v = 100
 		data[k] = clampi(int(v), 0, 100)
+	var sp = data.get("speed", 1)
+	data.speed = clampi(int(sp) if (sp is int or sp is float) else 1, 1, 3)
 
 
 ## 기록 누적 (없는 키는 0에서 시작 → 옛 저장 파일도 안전). 저장은 자동 저장·판 끝에서
