@@ -71,13 +71,24 @@ const WALL_HP := 100.0
 const HAND_SIZE := 5
 ## 13판마다 숙적: 1명 → 2명 동맹 → 3명 동맹 → 4명 최종전
 const BOSS := {13: ["♥"], 26: ["♠", "♦"], 39: ["♥", "♣", "♦"], 52: ["♠", "♥", "♣", "♦"]}
-const BOSS_X := {13: 11.0, 26: 20.0, 39: 21.0, 52: 25.0}  # 숙적 체력 = 일반 적 체력 × 배율 (결정 78: 26 18→20, 52 22→25)
+## 숙적 체력 = 일반 적 체력 × 배율. 결정 80: 잡몹 체력을 약 2배로 올리고 배율을 낮춰 '보스만 벽'이 되지 않게
+## (이전: 13 11 / 26 20 / 39 21 / 52 25 — 봇 60판의 죽음이 전부 숙적 라운드에서만 나왔다)
+const BOSS_X := {13: 4.0, 26: 5.0, 39: 6.0, 52: 7.0}
 
 # ---------- 웨이브 ----------
 const HP_A := 2.0  # 일반 적 체력 = round(A + B×라운드 + C×라운드²)
-const HP_B := 1.0
-const HP_C := 1.0
-const WAVE_COUNT := 60  # 모든 라운드 적 수 고정 (매초 1마리 = 웨이브 61초). 난이도는 체력으로만 올린다
+const HP_B := 2.0
+const HP_C := 2.0
+## 결정 80: 적 수·방어력도 라운드마다 오른다 (약한 덱은 보스 전에 잡몹에게 무너지게)
+## 적 수 = COUNT_BASE + COUNT_PER_ROUND × 라운드. 웨이브 길이는 WAVE_SEC 로 고정, 수가 늘면 더 촘촘히 나온다
+const COUNT_BASE := 40
+const COUNT_PER_ROUND := 1.0
+const WAVE_SEC := 60.0
+## 방어력 = 라운드 × ARMOR_PER_ROUND (숙적은 × BOSS_ARMOR_X). 한 대 피해 = max(공격력 − 방어력, 공격력 × MIN_DMG)
+## 고정값 차감이라 약한 패(노페어·원페어)일수록 손해가 크다 → 약한 덱이 잡몹에서부터 밀린다
+const ARMOR_PER_ROUND := 0.3
+const BOSS_ARMOR_X := 2.0
+const MIN_DMG := 0.25
 const BOSS_SPAWN_GAP := 2.0  # 숙적은 0초부터 2초 간격, 일반 적은 1초부터 매초
 ## 적이 길 안에서 좌우로 흔들리는 폭 (결정 75: ±50 → ±20). 좁히면 필요 사거리가 185/275/392 → 155/245/362로
 ## 내려가 지금 사거리(190/280/400)에 여유 35px가 생기고, 적이 곡선 중심을 따라 흐른다
@@ -85,9 +96,9 @@ const ENEMY_OFF := 20.0
 const ENEMY_SPD := 44.0  # 일반 적 이동속도 = 44 + 0~8 랜덤 (px/초)
 const ENEMY_SPD_RAND := 8.0
 const BOSS_SPD := 22.0
-const ENEMY_ATK := 1.0  # 벽 공격(초당) = 기본 + 라운드×ATK_PER_ROUND
-const BOSS_ATK := 8.0
-const ATK_PER_ROUND := 0.04
+const ENEMY_ATK := 2.0  # 벽 공격(초당) = 기본 + 라운드×ATK_PER_ROUND (결정 80: 잡몹 2~3, 숙적 약 10)
+const BOSS_ATK := 9.0
+const ATK_PER_ROUND := 0.02
 
 # ---------- 경제 / 업그레이드 ----------
 const KILL_CHIP := 1  # 일반 적 처치 = 1 + floor(라운드/8)

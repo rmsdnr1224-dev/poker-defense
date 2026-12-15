@@ -374,13 +374,27 @@ func enemy_hp(r: int) -> int:
 	return roundi(B.HP_A + B.HP_B * r + B.HP_C * r * r)
 
 
+func enemy_count(r: int) -> int:
+	return B.COUNT_BASE + roundi(B.COUNT_PER_ROUND * r)
+
+
+func enemy_armor(r: int, boss: bool) -> float:
+	return B.ARMOR_PER_ROUND * r * (B.BOSS_ARMOR_X if boss else 1.0)
+
+
+## 한 대 피해 (방어력 차감, 최소 MIN_DMG 비율은 들어간다)
+func armored(raw: float, e: Dictionary) -> float:
+	return maxf(raw - e.get("arm", 0.0), raw * B.MIN_DMG)
+
+
 func _build_wave() -> void:
 	var boss: Array = B.BOSS.get(round_no, [])
-	var n: int = B.WAVE_COUNT
+	var n: int = enemy_count(round_no)
+	var gap: float = B.WAVE_SEC / n  # 수가 늘어도 웨이브 길이는 같고 더 촘촘히 나온다
 	for k in boss.size():
 		spawn_q.append({"t": k * B.BOSS_SPAWN_GAP, "boss": true, "suit": boss[k], "o": spawn_q.size()})
 	for i in n:
-		spawn_q.append({"t": 1.0 + i, "boss": false, "suit": "", "o": spawn_q.size()})
+		spawn_q.append({"t": 1.0 + i * gap, "boss": false, "suit": "", "o": spawn_q.size()})
 	spawn_q.sort_custom(func(a, b): return a.t < b.t or (a.t == b.t and a.o < b.o))
 
 
@@ -389,7 +403,7 @@ func _spawn(q: Dictionary) -> void:
 	var off := -B.ENEMY_OFF + randf() * (2.0 * B.ENEMY_OFF)  # 길 안에서의 좌우 자리 (곡선 중심 기준)
 	var r0 := row_of(B.SPAWN_Y)
 	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "y": B.SPAWN_Y, "hp": hp, "max": hp,
-		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0,
+		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0, "arm": enemy_armor(round_no, q.boss),
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
 
@@ -598,11 +612,11 @@ func _wave_step(dt: float) -> void:
 			if st.aoe:
 				for e in enemies:
 					if e.hp > 0 and bp.distance_to(Vector2(e.x, e.y)) <= st.aoe:
-						e.hp -= st.dmg * mult(u, e.suit)
+						e.hp -= armored(st.dmg * mult(u, e.suit), e)
 						e.hit = 0.1
 				_fx("ring", up, bp, B.ROLE_COL["마법"], B.FX_RING[0] * B.FX_RING[1])
 			else:
-				best.hp -= st.dmg * mult(u, best.suit)
+				best.hp -= armored(st.dmg * mult(u, best.suit), best)
 				best.hit = 0.1
 				if u.role == "근접":
 					_fx("slash", up, bp, B.ROLE_COL[u.role], B.FX_SLASH[0] * B.FX_SLASH[1])

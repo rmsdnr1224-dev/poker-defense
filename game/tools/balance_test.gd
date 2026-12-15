@@ -240,6 +240,21 @@ func _report(runs: Array, ms: int) -> void:
 		wb += x.waste_big
 	print("판당 자리 없어 자동 판매된 소환 평균 %.1f기 (그 중 스트레이트 이상 %.2f기)" % [
 		w / float(maxi(1, runs.size())), wb / float(maxi(1, runs.size()))])
+	# 죽은 라운드 분포 (보스 라운드에 몰리는지, 약한 덱이 그 전에 고르게 죽는지 보는 용도)
+	var buckets := [[1, 12], [13, 13], [14, 20], [21, 25], [26, 26], [27, 38], [39, 39], [40, 51], [52, 52]]
+	var hist := "죽은 라운드 분포:"
+	for bk in buckets:
+		var c := runs.filter(func(x): return not x.win and x.round >= bk[0] and x.round <= bk[1]).size()
+		var nm: String = str(bk[0]) if bk[0] == bk[1] else "%d~%d" % [bk[0], bk[1]]
+		hist += " %s=%d" % [nm, c]
+	print(hist)
+	if dry:
+		var dh := "  (스트레이트 이상 0장 판만):"
+		for bk in buckets:
+			var c := dry.filter(func(x): return not x.win and x.round >= bk[0] and x.round <= bk[1]).size()
+			var nm: String = str(bk[0]) if bk[0] == bk[1] else "%d~%d" % [bk[0], bk[1]]
+			dh += " %s=%d" % [nm, c]
+		print(dh)
 	print("목표치(총괄): " + GOAL)
 	print("걸린 시간 %.1f초" % (ms / 1000.0))
 	print("BALANCE TEST DONE")
