@@ -12,15 +12,13 @@
 | game/assets/sfx/place.ogg | chip-lay-1.ogg (Casino Audio) | Kenney Vleugels | https://kenney.nl/assets/casino-audio | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/summon.ogg | confirmation_001.ogg (Interface Sounds) | Kenney Vleugels | https://kenney.nl/assets/interface-sounds | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/big.ogg | impactBell_heavy_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
-| game/assets/sfx/slash.ogg | impactMetal_light_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
-| game/assets/sfx/arrow.ogg | impactWood_light_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
-| game/assets/sfx/hit.ogg | impactPlate_medium_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/boss.ogg | impactMetal_heavy_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/over.ogg | bong_001.ogg (Interface Sounds) | Kenney Vleugels | https://kenney.nl/assets/interface-sounds | CC0 | 없음 (파일명만 변경) |
 
 
-효과음은 위 표의 kenney.nl CC0 음원(ogg) 11개입니다. 원본 zip 3개는 `assets_src/external/kenney.nl/` 에 그대로 두었습니다.
-`game/assets/sfx/magic.wav` 하나만 아직 자체 합성입니다 (`art/build_sfx.py`, 저작권 없음) — 세 묶음에 마법 소리가 없었습니다.
+효과음은 위 표의 kenney.nl CC0 음원(ogg) 8개입니다. 원본 zip 3개는 `assets_src/external/kenney.nl/` 에 그대로 두었습니다.
+유닛 공격 소리 4개(`slash` `arrow` `magic` `hit`)는 자체 합성 wav 를 그대로 씁니다 (`art/build_sfx.py`, 저작권 없음).
+kenney 음원으로 바꿔 봤으나 합성음이 더 낫다는 판단(2026-12-16). `hit` 은 칩벽 피격에도 함께 쓰입니다.
 
 배경음은 위 표의 OpenGameArt CC0 곡입니다 (원본은 `assets_src/external/opengameart.org/`).
 
