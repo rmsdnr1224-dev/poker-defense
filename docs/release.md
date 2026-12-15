@@ -2,6 +2,14 @@
 
 첫 출시는 **itch.io 웹(HTML5)** 기준. 안드로이드 APK·스팀은 그다음 (아래 '나중' 참고).
 
+## 0. 상시 접속 주소 (GitHub Pages, 2026-12-16)
+
+**https://rmsdnr1224-dev.github.io/poker-defense/** — PC가 꺼져 있어도 폰에서 아무 때나 접속됩니다.
+저장소를 공개로 전환하고 `gh-pages` 브랜치에 웹빌드를 올려 두었습니다. 웹빌드는 스레드를 쓰지 않아
+COOP/COEP 헤더 없이도 Pages에서 그대로 돌아갑니다.
+
+다시 배포할 때: `game/tools/publish_pages.ps1` (빌드 + gh-pages 푸시, 반영까지 1~2분).
+
 ## 1. 게임 쪽 — 제가 하는 일
 
 | 확인 | 상태 |
