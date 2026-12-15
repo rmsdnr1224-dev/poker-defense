@@ -12,6 +12,7 @@ const SELL_KEEP := 12  # 약한 유닛 판매: 배치 유닛이 이보다 많을
 const SELL_RANK := 0  # 판매 대상 등급 (0 = 노페어)
 const FRAME_CAP := 60 * 60 * 180  # 한 판 최대 시뮬레이션 프레임 (무한 루프 방지)
 const CHECKS := [20, 26, 39]  # 통과율을 볼 라운드
+const WEAK_LOW := 0.5  # '약한 덱' 기준: 원페어 이하 유닛 비율이 이보다 크면 (근욱 님 2026-12-15)
 const PROGRESS := 25  # 몇 판마다 중간 경과를 찍을지
 # 총괄 제시 목표치 (비교용 출력에만 씀)
 const GOAL := "클리어 2~3% / 39통과 25~30% / (스트레이트 이상 0장) 26통과 약 40% · 39통과 0%"
@@ -21,6 +22,7 @@ func _initialize() -> void:
 	var games := 100  # 기본 100판 (판당 약 11초). 더 보려면 --games 300
 	var sd := 20261124
 	var smart := false  # --bot smart: 자리가 꽉 찼을 때 약한 유닛을 팔고 새 유닛을 넣는다
+	var no_up := false  # --no-up: 업그레이드를 하지 않는 봇 ('업글 안 한 덱은 26을 못 깬다' 확인용)
 	var argv := OS.get_cmdline_user_args()
 	for i in argv.size():
 		if argv[i] == "--games" and i + 1 < argv.size():
@@ -29,18 +31,20 @@ func _initialize() -> void:
 			sd = int(argv[i + 1])
 		elif argv[i] == "--bot" and i + 1 < argv.size():
 			smart = argv[i + 1] == "smart"
+		elif argv[i] == "--no-up":
+			no_up = true
 	await process_frame  # 오토로드·씬 _ready 가 돈 뒤
 	seed(sd)  # 재현 가능: 같은 시드 = 같은 결과
 	print("밸런스 회귀 테스트: %d판, 시드 %d" % [games, sd])
 	print("봇: 페어 유지 · 4장 플러시/스트레이트 노림 · 노페어 판매(유닛 %d기 초과) · 전투력 비중 업그레이드%s" % [
-		SELL_KEEP, " · [smart] 자리 없으면 약한 유닛과 교체" if smart else ""])
+		SELL_KEEP, (" · [smart] 자리 없으면 약한 유닛과 교체" if smart else "") + (" · [no-up] 업그레이드 안 함" if no_up else "")])
 	var t0 := Time.get_ticks_msec()
 	var g = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
 	g.autosave = false  # 봇 300판 × 라운드마다 저장 파일을 쓰지 않게 (이어하기 저장도 건드리지 않음)
 	var runs := []
 	for n in games:
-		runs.append(_play(g, smart))
+		runs.append(_play(g, smart, no_up))
 		# 판마다 프레임을 한 번 흘려 queue_free 로 지우라고 한 노드(대기 줄 버튼 등)를 실제로 지운다.
 		# 프레임을 안 흘리면 쌓이기만 해서 판이 갈수록 느려지고 300판에서는 메모리가 터졌다.
 		# paused 로 감싸 시뮬레이션·난수는 건드리지 않는다 (같은 시드 = 같은 결과 유지)
@@ -56,19 +60,21 @@ func _initialize() -> void:
 
 
 ## 한 판. 반환: {"round", "win", "big"} (big = 소환한 스트레이트 이상 유닛 수)
-func _play(g, smart := false) -> Dictionary:
+func _play(g, smart := false, no_up := false) -> Dictionary:
 	g.new_game()
 	g.speed = 2  # new_game 이 저장값으로 되돌리므로 여기서. 같은 FIXED_DT 를 두 번 도는 것이라
 	# 결과는 1배속과 같고 시뮬만 빨라짐 (결정 22)
 	var big := 0
 	var waste := 0  # 자리가 없어 자동 판매된 소환 유닛 수
 	var waste_big := 0  # 그 중 스트레이트 이상
+	var d26 = null  # 26라운드 웨이브 직전 덱 상태 (거기까지 못 가면 null)
 	for frame in FRAME_CAP:
 		if g.phase == "over":
 			break
 		if g.phase == "prep":
 			_sell_weak(g)
-			_upgrade(g)
+			if not no_up:
+				_upgrade(g)
 			_cards(g)
 			if g.pending and g.pending[0].rank >= B.EDGE_FROM:
 				big += 1
@@ -79,10 +85,28 @@ func _play(g, smart := false) -> Dictionary:
 				waste += 1
 				if g.pending[k].rank >= B.EDGE_FROM:
 					waste_big += 1
+			if g.round_no == CHECKS[1]:
+				d26 = _deck_state(g, room)
 			g.start_wave()
 		g.step(g.FIXED_DT)
 	return {"round": g.round_no, "win": g.phase == "over" and g.wall > 0, "big": big,
-		"waste": waste, "waste_big": waste_big}
+		"waste": waste, "waste_big": waste_big, "d26": d26}
+
+
+## 덱 상태: 원페어 이하 비율(low), 업그레이드 레벨 합(up). 대기 유닛 중 자리가 있는 것(앞쪽 room개)도 센다
+func _deck_state(g, room: int) -> Dictionary:
+	var units := []
+	for row in g.grid:
+		for u in row:
+			if u:
+				units.append(u)
+	for k in mini(room, g.pending.size()):
+		units.append(g.pending[k])
+	var low := units.filter(func(u): return u.rank <= 1).size()
+	var up := 0
+	for r in B.ROLES:
+		up += g.lv[r]
+	return {"low": low / float(maxi(1, units.size())), "up": up, "n": units.size()}
 
 
 # ---------- 봇 ----------
@@ -255,6 +279,30 @@ func _report(runs: Array, ms: int) -> void:
 			var nm: String = str(bk[0]) if bk[0] == bk[1] else "%d~%d" % [bk[0], bk[1]]
 			dh += " %s=%d" % [nm, c]
 		print(dh)
+	_report_26(runs)
 	print("목표치(총괄): " + GOAL)
 	print("걸린 시간 %.1f초" % (ms / 1000.0))
 	print("BALANCE TEST DONE")
+
+
+## 26라운드 관문 확인: 26에 도착한 판을 덱 세기로 나눠 26 통과율을 본다 (근욱 님 2026-12-15 기준)
+## 약한 덱 = 원페어 이하가 절반 넘음 또는 업그레이드 0
+func _report_26(runs: Array) -> void:
+	var at := runs.filter(func(x): return x.d26 != null)
+	if at.is_empty():
+		print("26 도착 판 없음")
+		return
+	var weak := at.filter(func(x): return x.d26.low > WEAK_LOW or x.d26.up == 0)
+	var strong := at.filter(func(x): return not (x.d26.low > WEAK_LOW or x.d26.up == 0))
+	var line := "26 도착 %d판 → 26통과 %.1f%%" % [at.size(), _rate(at, CHECKS[1])]
+	line += " / 약한 덱(원페어 이하 %d%% 초과 또는 업글 0) %d판 %.1f%%" % [
+		roundi(WEAK_LOW * 100), weak.size(), _rate(weak, CHECKS[1]) if weak else 0.0]
+	line += " / 나머지 %d판 %.1f%%" % [strong.size(), _rate(strong, CHECKS[1]) if strong else 0.0]
+	print(line)
+	# 원페어 이하 비율 구간별 (경계가 어디쯤인지 보는 용도)
+	var bl := "  원페어 이하 비율별 26통과:"
+	for bk in [[0.0, 0.3], [0.3, 0.5], [0.5, 0.7], [0.7, 1.01]]:
+		var g := at.filter(func(x): return x.d26.low >= bk[0] and x.d26.low < bk[1])
+		bl += " %d~%d%%=%s" % [roundi(bk[0] * 100), mini(100, roundi(bk[1] * 100)),
+			("%.0f%%(%d판)" % [_rate(g, CHECKS[1]), g.size()]) if g else "-"]
+	print(bl)
