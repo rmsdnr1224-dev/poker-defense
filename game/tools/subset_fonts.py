@@ -74,7 +74,7 @@ def rename(font, family, style):
 
 def shrink(src_name, dst_name, chars, family=None, style="Bold"):
     src, dst = os.path.join(SRC, src_name), os.path.join(DST, dst_name)
-    font = TTFont(src)
+    font = TTFont(src, recalcTimestamp=False)  # 저장할 때 시각을 다시 쓰지 않게
     opts = Options()
     opts.ignore_missing_unicodes = True
     opts.name_IDs = ["*"]
@@ -86,6 +86,8 @@ def shrink(src_name, dst_name, chars, family=None, style="Bold"):
     sub.subset(font)
     if family:
         rename(font, family, style)
+    # 돌릴 때마다 바이트가 달라지지 않게 내부 시각을 고정한다 (git 에 의미 없는 차이가 안 남도록)
+    font["head"].created = font["head"].modified = 0
     font.save(dst)
     return os.path.getsize(src), os.path.getsize(dst), dst
 
