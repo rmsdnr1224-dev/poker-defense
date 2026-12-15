@@ -44,3 +44,10 @@
 ## 개발 환경
 - Godot: `D:\gamedev\_tools\Godot_v4.7.2-stable_win64_console.exe`
 - 검사 `game/tools/check.ps1`, 폰 테스트 `game/tools/play.ps1`(빌드+서버+터널, 주소는 출력됨), 밸런스 `game/tools/balance_test.ps1`
+
+## GPT(Codex)와 협업 규칙 (2026-12-16 추가)
+- 두 에이전트(Claude Code·GPT/Codex)가 같은 저장소에서 일한다. **같은 파일을 동시에 고치지 않는 것**이 유일한 중요 규칙.
+- 항목을 시작할 때 `docs/backlog.md`의 상태를 **'진행중(claude 2026-12-16)'** 처럼 이름·날짜로 바꾸고 바로 커밋. 다른 에이전트가 '진행중'인 항목은 건드리지 않는다.
+- 작업 전 `git status`에 **내가 고치지 않은 미커밋 변경**이 있으면 그건 상대 쪽 작업이다. 건드리지도, 커밋하지도 않는다 (이 규칙이 '작업 순서 1번'보다 우선).
+- 커밋 메시지 앞에 누가 했는지 표시하지 않는다 (git author로 충분). 커밋은 작게, 자주 — 상대가 끼어들 틈을 준다.
+- 규칙 파일은 `CLAUDE.md` 하나가 정답. `AGENTS.md`는 이 파일을 가리키기만 한다.
