@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://7hc3qkawu45u"
-path="res://.godot/imported/NanumGothic-Bold.ttf-7ea89fb73a6b126d03f080adaab86f17.fontdata"
+uid="uid://cydrq7a76tjwj"
+path="res://.godot/imported/PokerDefenseSans-Bold.ttf-b3f0d455471dde6c41a8745e2abf9fdc.fontdata"
 
 [deps]
 
-source_file="res://fonts/NanumGothic-Bold.ttf"
-dest_files=["res://.godot/imported/NanumGothic-Bold.ttf-7ea89fb73a6b126d03f080adaab86f17.fontdata"]
+source_file="res://fonts/PokerDefenseSans-Bold.ttf"
+dest_files=["res://.godot/imported/PokerDefenseSans-Bold.ttf-b3f0d455471dde6c41a8745e2abf9fdc.fontdata"]
 
 [params]
 

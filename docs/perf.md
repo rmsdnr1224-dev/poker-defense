@@ -11,17 +11,17 @@
 | 파일 | 원본 | gzip |
 |---|---|---|
 | index.wasm | 37.7 MB | 9.7 MB |
-| index.pck | 2.84 MB | 2.7 MB |
+| index.pck | 1.31 MB | 1.20 MB |
 | index.js | 0.28 MB | 0.07 MB |
 | 기타(html·png·worklet) | 0.05 MB | 약 0.01 MB |
-| 합계 | 약 40.8 MB | 약 12.5 MB | (2026-12-12 재측정, itch zip 12.5MB)
-pck 안: 폰트 2개 약 1.74MB(변환 후), bgm 2곡 약 0.97MB(CC0 ogg 2개를 그대로 담음), 나머지 그림·효과음 합 약 0.2MB. 폰트는 Galmuri 가 아니라 `game/fonts/` 의 NanumGothic-Bold 2.07MB(원본, 한글 전체)와 NotoSansSymbols2 1.23MB(카드 무늬 ♠♥♣♦ 용). fonttools(pyftsubset)는 **설치 안 됨 → 설치 필요**(설치하지 않음).
+| 합계 | 약 39.2 MB | 약 11.4 MB | (2026-12-16 재측정 — 폰트 서브셋 후. 2026-12-12 에는 40.8MB·12.5MB)
+pck 안: 폰트 2개 약 0.17MB(서브셋 후), bgm 2곡 약 0.97MB(CC0 ogg 2개를 그대로 담음), 나머지 그림·효과음 합 약 0.2MB. 폰트는 `game/fonts/` 의 PokerDefenseSans-Bold 0.15MB(= 나눔고딕 Bold 2.07MB 에서 쓰는 글자만 남긴 것)와 NotoSansSymbols2 0.02MB(1.23MB 에서 서브셋). 원본은 `assets_src/fonts/`, 다시 만들려면 `python game/tools/subset_fonts.py`.
 
 줄일 후보 (큰 것부터):
 1. wasm 39.5MB — 서버가 gzip/brotli 로 보내면 10MB 로 줄어듦. 호스팅 설정 확인이 최우선(코드 변경 없음, 위험 없음). 엔진 자체를 줄이려면 커스텀 템플릿 빌드가 필요해 비추천.
    - 참고: 폰 테스트용 `game/tools/serve.py` 는 압축을 안 한다(와이파이 직접 접속 = 42MB 그대로). Cloudflare 터널로 들어가면 엣지에서 압축해 줄 수 있으나 wasm 은 보장 안 됨. 실제 출시 호스팅에서 켜는 것이 핵심
-2. NanumGothic-Bold — 게임에 쓰는 글자만 서브셋하면 2MB 에서 약 0.1~0.2MB. fonttools 설치 필요, 위험: 새 글자 추가 시 빠짐(글자 목록 갱신 필요).
-3. NotoSansSymbols2 — 무늬 4글자만 남기면 1.2MB 에서 수십 KB(또는 무늬를 그림으로 대체). 위험은 위와 같음.
+2. ~~NanumGothic-Bold~~ — 완료(2026-12-16): 2.07MB → 0.15MB. **화면에 글자를 새로 추가하면 `python game/tools/subset_fonts.py` 를 다시 돌려야 한다** (안 돌리면 새 글자가 네모로 나온다). 스크립트가 글자를 자동 수집하고 빠진 글자를 경고한다.
+3. ~~NotoSansSymbols2~~ — 완료(2026-12-16): 1.23MB → 0.02MB. 위와 같은 스크립트가 처리한다.
 4. ~~bgm~~ — 완료(2026-12-12): CC0 ogg 2곡(menu 0.58MB·battle 0.37MB)으로 교체. 더 줄일 여지는 작음.
 
 ## ③ 다음에 할 일 제안

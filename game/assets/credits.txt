@@ -1,6 +1,8 @@
 도트 아트·게임 코드: 자체 제작 (이미지 생성 AI 미사용)
 
 [외부 에셋]
-(아직 없음)
+배경음 - nihilocrat / Woli34 (OpenGameArt, CC0)
+글꼴 - 나눔고딕 (NHN) / Noto Sans Symbols 2 (Noto Project), 둘 다 OFL
+효과음 - 자체 합성
 
 전체 목록 원본: docs/credits.md (이 파일과 같이 갱신)

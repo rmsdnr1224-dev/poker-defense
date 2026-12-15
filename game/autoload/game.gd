@@ -3,8 +3,10 @@ extends Node
 
 
 func _ready() -> void:
-	# 한글(나눔고딕) + 기호(♦ ⏸ 등, Noto Sans Symbols 2). 둘 다 OFL — fonts/OFL*.txt
-	var font: FontFile = load("res://fonts/NanumGothic-Bold.ttf")
+	# 한글 + 기호(♦ ⏸ 등, Noto Sans Symbols 2). 둘 다 OFL — fonts/OFL*.txt
+	# PokerDefense Sans = 나눔고딕 Bold 를 쓰는 글자만 남겨 줄인 것. OFL 의 Reserved Font
+	# Name 때문에 수정본은 "나눔" 계열 이름을 쓸 수 없어 이름을 바꿨다 (tools/subset_fonts.py)
+	var font: FontFile = load("res://fonts/PokerDefenseSans-Bold.ttf")
 	font.fallbacks = [load("res://fonts/NotoSansSymbols2-Regular.ttf")]
 	ThemeDB.fallback_font = font
 
