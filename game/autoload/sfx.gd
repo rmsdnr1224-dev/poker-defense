@@ -1,5 +1,5 @@
 extends Node
-## 효과음. Sfx.play("이름") → assets/sfx/이름.wav. 볼륨은 설정 SaveData.data.sfx_vol (0 = 안 울림).
+## 효과음. Sfx.play("이름") → assets/sfx/이름.ogg (없으면 .wav). 볼륨은 설정 SaveData.data.sfx_vol (0 = 안 울림).
 ## 같은 소리가 겹쳐 쏟아지지 않게 이름별 최소 간격(초)을 둔다.
 
 const GAP := {"slash": 0.08, "arrow": 0.08, "magic": 0.15, "hit": 0.3, "place": 0.08}
@@ -16,7 +16,11 @@ func play(name: String) -> void:
 		return
 	_last[name] = now
 	if not _cache.has(name):
-		_cache[name] = load("res://assets/sfx/%s.wav" % name)
+		# kenney CC0 는 ogg, 자체 합성은 wav — 둘 다 받는다
+		var path := "res://assets/sfx/%s.ogg" % name
+		if not ResourceLoader.exists(path):
+			path = "res://assets/sfx/%s.wav" % name
+		_cache[name] = load(path)
 	var p := AudioStreamPlayer.new()
 	p.stream = _cache[name]
 	# -2.0 은 볼륨 100 일 때의 기준값 (폰에서 작게 들려서 올림, wav 는 import 에서 normalize)

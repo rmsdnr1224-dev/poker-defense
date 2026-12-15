@@ -3,6 +3,6 @@
 [외부 에셋]
 배경음 - nihilocrat / Woli34 (OpenGameArt, CC0)
 글꼴 - 나눔고딕 (NHN) / Noto Sans Symbols 2 (Noto Project), 둘 다 OFL
-효과음 - 자체 합성
+효과음 - Kenney (kenney.nl, CC0). 마법 소리 1개만 자체 합성
 
 전체 목록 원본: docs/credits.md (이 파일과 같이 갱신)
