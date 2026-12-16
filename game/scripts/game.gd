@@ -61,6 +61,10 @@ var pulse := false
 var clock := 0.0
 var autosave := true  # 봇 테스트(tools/balance_test.gd)는 파일 쓰기를 끈다
 var _tex_cache := {}
+var _road_tex: Texture2D  # 길 510줄을 한 장으로 미리 붙인 것 (매 프레임 1500번 그리던 것을 1번으로)
+var _road_pos := Vector2.ZERO  # 그 한 장의 왼쪽 위 (논리 px)
+var _grid_lines := PackedVector2Array()  # 배치 격자 점선 (길이 고정이라 한 번만 계산)
+var _hud_key := Vector4i(-1, -1, -1, -1)  # 웨이브 중 HUD 를 값이 바뀔 때만 다시 쓰려고
 
 # ---------- 카메라 / 터치 ----------
 var zoom_i: int = B.ZOOM_DEFAULT
@@ -604,10 +608,6 @@ static func side_l(r: int) -> int:
 	return roundi(center / B.CELL - B.PATH_W * 0.5)
 
 
-static func row_of(y: float) -> int:
-	return clampi(floori((y - B.TOP) / B.CELL), 0, B.ROWS - 1)
-
-
 # 칩벽 앞 2줄에서만 길을 펼치고 첫 줄의 배치 칸 수는 유지한다.
 const MOUTH_EXTRA := 12  # 한쪽 추가 폭 (논리 도트)
 const LANE_STEP := 15.0 * S
@@ -818,7 +818,8 @@ func _process(delta: float) -> void:
 		go_btn.text = "시작 (%d)" % sec
 	elif phase == "wave":
 		go_btn.text = "웨이브 중"
-		refresh_hud()
+		if _hud_signature() != _hud_key:  # 칩·칩벽이 그대로면 글자·색을 매 프레임 다시 쓰지 않는다
+			refresh_hud()
 	card_btn.modulate = Color.WHITE.lerp(Color(1.6, 1.3, 1.3), (sin(clock * TAU) + 1) / 2) if pulse else Color.WHITE
 	field.queue_redraw()
 
@@ -929,6 +930,12 @@ func _placing() -> bool:
 
 # 칸마다 3도트 선과 3도트 공백을 5회 반복한다. 교차점은 비워 둔다.
 func _draw_placement_grid() -> void:
+	if _grid_lines.is_empty():
+		_grid_lines = _build_grid_lines()
+	field.draw_multiline(_grid_lines, B.GRID_LINE, S)
+
+
+func _build_grid_lines() -> PackedVector2Array:
 	var lines := PackedVector2Array()
 	for r in range(B.ROWS + 1):
 		var above := maxi(0, r - 1)
@@ -948,12 +955,11 @@ func _draw_placement_grid() -> void:
 				if vertical:
 					lines.append(Vector2(x + S * 0.5, y + start))
 					lines.append(Vector2(x + S * 0.5, y + start + 3 * S))
-	field.draw_multiline(lines, B.GRID_LINE, S)
+	return lines
 
 
 func _cell_rect(x: int, y: int) -> Rect2:
-	var width := B.CELL
-	return Rect2(col_x(x, y) - width / 2, row_y(y) - B.CELL / 2, width, B.CELL).grow(-S)
+	return Rect2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2, B.CELL, B.CELL).grow(-S)
 
 
 ## 에셋 1배 원본을 폴더 규칙(style-guide-v2 7-1)으로 찾아 캐시한다
@@ -1005,6 +1011,37 @@ func _unit_sheet(u: Dictionary) -> Array:
 	return ["idle", int(clock / B.IDLE_MS) % 2]
 
 
+## 굽은 길을 1도트 줄 510개로 잘라 붙인 그림을 한 장으로 미리 만든다 (길 모양은 판 내내 같다).
+## 길 양옆 풀과 자갈은 원본 비율을 유지하고 가운데 흙만 이어 붙인다. 줄 조각끼리 겹치지 않아 결과는 줄마다 그린 것과 같다.
+func _bake_road() -> void:
+	var src_tex := _tex("map_all_road")
+	if src_tex == null:
+		return
+	var src := src_tex.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var y0 := int(B.TOP / S)
+	var parts := []  # [놓을 논리 좌표, 원본에서 자를 영역]
+	for yd in 17 * 30:
+		var xl := roundi((path_x((y0 + yd + 0.5) * S) - B.PATH_W * B.CELL / 2.0) / S)
+		var pad := roundi(MOUTH_EXTRA * _flare((y0 + yd + 0.5) * S))
+		if pad == 0:
+			parts.append([Vector2i(xl, y0 + yd), Rect2i(0, yd, 60, 1)])
+		else:
+			parts.append([Vector2i(xl - pad, y0 + yd), Rect2i(0, yd, 30, 1)])
+			parts.append([Vector2i(xl + 30 - pad, y0 + yd), Rect2i(30 - pad, yd, pad * 2, 1)])
+			parts.append([Vector2i(xl + 30 + pad, y0 + yd), Rect2i(30, yd, 30, 1)])
+	var box := Rect2i(parts[0][0], parts[0][1].size)
+	for p in parts:
+		box = box.merge(Rect2i(p[0], p[1].size))
+	var img := Image.create_empty(box.size.x, box.size.y, false, Image.FORMAT_RGBA8)
+	for p in parts:
+		img.blit_rect(src, p[1], p[0] - box.position)
+	_road_tex = ImageTexture.create_from_image(img)
+	_road_pos = Vector2(box.position)
+
+
 func _tile_origin(cv: Vector2i) -> Vector2:
 	return (Vector2(col_x(cv.x, cv.y), row_y(cv.y)) - Vector2.ONE * B.CELL * 0.5) / S
 
@@ -1022,17 +1059,10 @@ func _draw_field() -> void:
 		_spr("map_all_narrow", _tile_origin(cv), 30, 30)
 	if _placing():
 		_draw_placement_grid()
-	# 길 양옆 풀과 자갈은 원본 비율을 유지하고 가운데 흙만 이어 붙인다.
-	var y0 := int(B.TOP / S)
-	for yd in 17 * 30:
-		var xl := roundi((path_x((y0 + yd + 0.5) * S) - B.PATH_W * B.CELL / 2.0) / S)
-		var pad := roundi(MOUTH_EXTRA * _flare((y0 + yd + 0.5) * S))
-		if pad == 0:
-			_spr_part("map_all_road", Vector2(xl, y0 + yd), Rect2(0, yd, 60, 1))
-		else:
-			_spr_part("map_all_road", Vector2(xl - pad, y0 + yd), Rect2(0, yd, 30, 1))
-			_spr_part("map_all_road", Vector2(xl + 30 - pad, y0 + yd), Rect2(30 - pad, yd, pad * 2, 1))
-			_spr_part("map_all_road", Vector2(xl + 30 + pad, y0 + yd), Rect2(30, yd, 30, 1))
+	if _road_tex == null:
+		_bake_road()
+	if _road_tex != null:
+		f.draw_texture_rect(_road_tex, Rect2(_road_pos * S, _road_tex.get_size() * S), false)
 	_draw_stacks()
 	# 흙길 안쪽에서 위로 흐르는 2단 표식. 적보다 먼저 그린다.
 	var entry := Vector2(path_x(B.SPAWN_Y), B.WORLD_H - 51)
@@ -1181,7 +1211,14 @@ static func stage_of(r: int) -> int:
 	return 1 if r <= 13 else 2 if r <= 26 else 3 if r <= 39 else 4
 
 
+## 웨이브 중 HUD 에 보이는 값 묶음: 칩 / 칩벽 숫자 / 칩벽 막대 칸 / 막대 색 구간
+func _hud_signature() -> Vector4i:
+	var ratio := clampf(wall / B.WALL_HP, 0.0, 1.0)
+	return Vector4i(chips, maxi(0, ceili(wall)), ceili(WALL_BAR_W * ratio / S), int(ratio <= 0.25) + int(ratio <= 0.5))
+
+
 func refresh_hud() -> void:
+	_hud_key = _hud_signature()
 	var k := (round_no - 1) % 13 + 1
 	var boss := ("숙적 " + "".join(B.BOSS[round_no])) if B.BOSS.has(round_no) else ""
 	var face := Poker.face(14 if k == 1 else k)
@@ -1236,12 +1273,10 @@ func render() -> void:
 		# 테두리: 족보에 든 카드 = 금 / 확정 = 시작색 / 교체 = ♠중간 (ui-spec 3장)
 		var ec: Color = UI.GOLD if i in ev[1] else Color("2fa36b") if st == "kept" \
 			else Color("5a8ad6") if st == "swapped" else Color.TRANSPARENT
-		var eb := UI.box(Color.TRANSPARENT, 0, ec, 3 if ec.a > 0 else 0)
-		eb.set_content_margin_all(0)
-		lbls[4].add_theme_stylebox_override("panel", eb)
+		lbls[4].add_theme_stylebox_override("panel", _flat(Color.TRANSPARENT, 0, ec, 3 if ec.a > 0 else 0, 0))
 	for k in 10:
 		var now := k == r
-		odds_cells[k][0].add_theme_stylebox_override("panel", UI.box(UI.GOLD if now else Color.TRANSPARENT, 6))
+		odds_cells[k][0].add_theme_stylebox_override("panel", _flat(UI.GOLD if now else Color.TRANSPARENT, 6))
 		for l in [odds_cells[k][1], odds_cells[k][2]]:
 			l.add_theme_color_override("font_color", Color("222222") if now else UI.TEXT)
 	all_btn.disabled = not prep or summoned or not card_st.has("open")
@@ -1257,8 +1292,7 @@ func render() -> void:
 			Vector2(16, 16) * S, 14)
 		b.icon = UI.tex3("ui_%s_%s%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)])
 		b.expand_icon = false
-		var sb := UI.box(B.RANK_COL[u.rank], 0, Color.WHITE if i == sel_p else Color.TRANSPARENT, 3)
-		sb.set_content_margin_all(0)
+		var sb := _flat(B.RANK_COL[u.rank], 0, Color.WHITE if i == sel_p else Color.TRANSPARENT, 3, 0)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(k, sb)
 		tray.add_child(b)
@@ -1276,6 +1310,19 @@ func render() -> void:
 		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
 	else:
 		sel_lbl.text = "유닛을 누르면 이동·판매 / 준비되면 시작"
+
+
+## 색 상자(StyleBoxFlat)를 모양별로 한 번만 만들어 나눠 쓴다 — render() 가 누를 때마다 20개 넘게 새로 만들던 것
+var _flat_cache := {}
+
+
+func _flat(bg: Color, radius: int, border := Color.TRANSPARENT, bw := 0, margin := 4) -> StyleBoxFlat:
+	var key := "%s|%d|%s|%d|%d" % [bg.to_html(), radius, border.to_html(), bw, margin]
+	if not _flat_cache.has(key):
+		var sb := UI.box(bg, radius, border, bw)
+		sb.set_content_margin_all(margin)
+		_flat_cache[key] = sb
+	return _flat_cache[key]
 
 
 ## 선택한 유닛 묶음 채우기: 초상화 + 스텟 3줄. u 가 null 이면 숨긴다 (안내는 sel_lbl 이 맡음).

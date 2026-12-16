@@ -9,7 +9,6 @@ const SUB := Color("9999aa")
 const GOLD := Color("e8b030")  # 팔레트 22 (♦와 공유, style-guide-v2 2장)
 const GREEN := Color("06d6a0")
 const RED := Color("d9412b")  # 팔레트 16 (♥와 공유) — 위험·다시 시작
-const DARK := Color("112200")
 
 const UI_SCALE := 3  # UI 는 줌이 없어 배율 고정 ×3 (논리 240×427 × 3 = 720×1281)
 ## 에셋 폴더 규칙 (docs/art/pixel-symbols.md 2장)
@@ -19,6 +18,8 @@ const TEX_DIR := {"unit": "units", "rankmark": "units", "enemy": "enemies", "bos
 static var _theme: Theme
 static var _tex3 := {}
 static var _icon3 := {}
+static var _sb9 := {}  # 같은 9-slice 상자는 한 번만 만들어 나눠 쓴다 (render 때마다 새로 만들던 것)
+static var _no_focus := StyleBoxEmpty.new()
 
 
 static func asset_path(name: String) -> String:
@@ -52,7 +53,11 @@ static func icon3(name: String, frame: int, fw: int, fh := 0) -> Texture2D:
 
 
 ## 9-slice 상자. margin 은 논리 px (ui-spec 1장: 버튼 4, 패널 6)
-static func sb9(name: String, margin: int, pad := Vector2(12, 6), down := false) -> StyleBoxTexture:
+## 나눠 쓰는 상자이므로 받은 쪽에서 값을 바꾸지 말 것 (바꿀 거면 duplicate)
+static func sb9(name: String, margin: int, pad := Vector2(12, 6), down := false, dim := false) -> StyleBoxTexture:
+	var key := "%s|%d|%s|%s|%s" % [name, margin, pad, down, dim]
+	if _sb9.has(key):
+		return _sb9[key]
 	var s := StyleBoxTexture.new()
 	s.texture = tex3(name)
 	s.set_texture_margin_all(margin * UI_SCALE)
@@ -60,6 +65,9 @@ static func sb9(name: String, margin: int, pad := Vector2(12, 6), down := false)
 	s.content_margin_right = pad.x
 	s.content_margin_top = pad.y + (UI_SCALE if down else 0)  # 눌림은 글자도 논리 1px 내려 (ui-spec)
 	s.content_margin_bottom = pad.y - (UI_SCALE if down else 0)
+	if dim:  # 비활성 버튼: 흐리게
+		s.modulate_color = Color(1, 1, 1, 0.35)
+	_sb9[key] = s
 	return s
 
 
@@ -68,10 +76,8 @@ static func skin(b: Button, kind := "normal", fg := Color("efe6cf"), pad := Vect
 	b.add_theme_stylebox_override("normal", sb9("ui_all_btn_" + kind, 4, pad))
 	b.add_theme_stylebox_override("hover", sb9("ui_all_btn_" + kind, 4, pad))
 	b.add_theme_stylebox_override("pressed", sb9("ui_all_btn_press", 4, pad, true))
-	var dim := sb9("ui_all_btn_" + kind, 4, pad)
-	dim.modulate_color = Color(1, 1, 1, 0.35)
-	b.add_theme_stylebox_override("disabled", dim)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("disabled", sb9("ui_all_btn_" + kind, 4, pad, false, true))
+	b.add_theme_stylebox_override("focus", _no_focus)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, fg)
 	b.add_theme_color_override("font_disabled_color", Color(fg, 0.35))

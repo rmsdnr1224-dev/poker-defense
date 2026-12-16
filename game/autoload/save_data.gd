@@ -5,7 +5,6 @@ const SAVE_PATH := "user://save.json"
 
 var data := {
 	"speed": 1,  # 시작 배속 (1 / 2 / 3)
-	"confirm": true,  # 다시 시작 확인 창
 	"sfx_vol": 100,  # 효과음 볼륨 0~100 (0 = 꺼짐)
 	"bgm_vol": 100,  # 배경음 볼륨 0~100 (0 = 꺼짐)
 	"tutorial_done": false,  # 첫 실행 안내를 끝냈는지
@@ -30,6 +29,7 @@ func load_data() -> void:
 			if not parsed.has(k + "_vol") and parsed.get(k, true) == false:
 				data[k + "_vol"] = 0
 			data.erase(k)
+		data.erase("confirm")  # 옛 저장 파일의 '다시 시작 확인 창' 설정 (지금은 항상 켜짐이라 버튼을 뺐다)
 	# 값이 깨져 있어도(없거나 참/거짓이거나 범위를 벗어남) 안전하게
 	for k in ["sfx_vol", "bgm_vol"]:
 		var v = data.get(k, 100)
