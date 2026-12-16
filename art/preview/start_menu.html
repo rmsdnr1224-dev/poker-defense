@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>포커 디펜스 · 네 왕</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1014;color:#fff8e7;font:700 30px "Malgun Gothic";display:flex;align-items:center;justify-content:center;min-height:100vh}main{position:relative;isolation:isolate;overflow:hidden;flex:none;width:720px;height:1280px;text-align:center;background:radial-gradient(ellipse at 50% 37%,#2e5546,#12261f 55%,#0e1014 88%)}
+canvas,img{image-rendering:pixelated}i{font-style:normal}header{position:absolute;width:100%;top:112px;text-shadow:0 5px #0e1014}h1{margin:7px 0 0;font:900 137px/1.2 Batang,serif;color:#ffe08a;letter-spacing:-10px;text-shadow:0 5px #8a6510,0 10px #0e1014;word-spacing:-16px}
+.eyebrow{display:flex;align-items:center;justify-content:center;color:#efe6cf;font-size:29px;letter-spacing:13px;text-indent:13px;gap:18px}
+.eyebrow:after,.eyebrow:before{content:"";height:2px;width:80px;background:#a07444}
+.crown{display:block;margin:0 auto 18px;width:78px;height:45px;filter:drop-shadow(0 5px #0e1014)}
+.frame{position:absolute;inset:24px;border:2px solid #a0744488;pointer-events:none}
+.corner{position:absolute;width:44px;height:44px;border:solid #ffe08a;border-width:3px 0 0 3px;top:-3px;left:-3px}
+.corner:before{content:"";position:absolute;background:#e8b030;top:8px;left:8px;width:10px;height:10px;transform:rotate(45deg)}
+.corner:nth-child(2){left:auto;right:-3px;transform:rotate(90deg)}.corner:nth-child(3){top:auto;bottom:-3px;transform:rotate(-90deg)}.corner:nth-child(4){inset:auto -3px -3px auto;transform:rotate(180deg)}
+.card{position:absolute;width:154px;height:288px;border:3px solid #e8b030;border-radius:9px;background:linear-gradient(150deg,var(--mid),var(--dark) 53%,#0e1014 130%);box-shadow:0 0 0 4px #0e1014,0 9px #8a6510,0 22px 24px #0e101477;transform-origin:50% 95%}
+.card:before{content:"";position:absolute;inset:7px;border:2px solid #ffe08a66;border-radius:3px}
+.index{position:absolute;top:14px;left:16px;color:#fff8e7;font:700 32px/1 Georgia;text-align:center}
+.index em{font:normal 32px/1 Georgia;display:block;color:var(--light)}
+.portrait{position:absolute;bottom:42px;left:2px;width:144px;height:180px}
+.name{position:absolute;bottom:0;left:0;width:100%;background:#0e1014dd;border-top:2px solid #a07444;line-height:44px;font-size:23px;color:#efe6cf}
+.menu{position:absolute;top:829px;left:104px;width:512px}
+.primary,.new{height:100px;border:3px solid #ffe08a;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:26px;font-size:36px;background:#1c6b45;box-shadow:inset 0 0 0 5px #12261f,inset 0 8px #2fa36b,0 6px #8a6510,0 11px #0e1014;text-shadow:0 3px #12261f}
+.primary small{font:700 25px 'Malgun Gothic';color:#ffe08a;border-left:2px solid #ffe08a77;padding-left:26px}
+.new{height:82px;margin-top:25px;font-size:31px;background:#1c1f28;border:2px solid #a07444;box-shadow:0 5px #0e1014;color:#efe6cf}
+.bottom{display:flex;justify-content:center;align-items:center;margin-top:52px;gap:32px;color:#d3d8e0;font-size:26px}
+.bottom b{width:5px;height:5px;background:#a07444;transform:rotate(45deg)}
+.version{position:absolute;bottom:51px;width:100%;color:#a7b1c2;font:20px Georgia;letter-spacing:3px}
+.line{position:absolute;top:763px;left:148px;width:424px;display:flex;align-items:center;gap:20px;justify-content:center;color:#e8b030;font-size:18px}
+.line:before,.line:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#a07444)}.line:after{transform:rotate(180deg)}
+.hall{position:absolute;width:526px;height:870px;border:6px solid #2e5546;top:46px;left:97px;border-radius:263px 263px 0 0;box-shadow:0 0 0 12px #12261f,0 0 0 14px #2e5546,inset 0 0 0 12px #12261f,inset 0 0 0 14px #a0744466;mask-image:linear-gradient(black 52%,transparent 85%)}
+.star{position:absolute;background:#ffe08a;width:5px;height:5px}.big:after,.big:before{content:"";position:absolute;background:#ffe08a;inset:-8px 1px}.big:after{transform:rotate(90deg)}
+.B{background:radial-gradient(ellipse at 50% 31%,#2e5546,#1e3b33 52%,#12261f 85%)}
+.B .card{background:#fff8e7;border-color:#efe6cf;width:230px;height:328px;border-radius:14px;box-shadow:0 0 0 4px #2a1c12,0 9px #a07444,0 19px 20px #0e101499}
+.B .card:before{border-color:#a07444}.B .index,.B .index em{font-size:41px;color:var(--dark)}.B .index{left:17px;top:15px}
+.B header{top:508px}.B h1{font-size:148px}.B .primary{background:#ffe08a;color:#2a1c12;text-shadow:none;box-shadow:inset 0 0 0 4px #8a6510,0 7px #8a6510,0 12px #0e1014}
+.B .primary small{color:#4a3322;border-color:#8a6510}.B .new{background:#12261f;border-color:#2e5546}
+.seal{position:absolute;left:54px;top:98px;width:120px;height:120px;border-radius:50%;color:var(--dark);border:4px double #a07444;font:90px/105px Georgia}
+.seal .crown{position:absolute;top:-27px;left:33px;width:46px;height:27px;filter:none}
+.ring{position:absolute;left:-120px;top:-214px;width:960px;height:960px;border-radius:50%;border:3px solid #a0744466;box-shadow:0 0 0 11px #12261f,0 0 0 13px #a0744455}
+.C{background:url(field_meadow.png) center -60px/720px auto;image-rendering:pixelated}
+.C:after{content:"";inset:0;position:absolute;background:linear-gradient(#0e1014 0%,#0e1014cd 17%,transparent 34%,transparent 52%,#0e1014ed 69%,#0e1014 99%);z-index:-1}
+.C header{top:59px}.C .frame{border-color:#a0744466}.C .menu{top:854px}.C .primary{background:#7e1f12;box-shadow:inset 0 0 0 5px #4a3322,inset 0 8px #d9412b,0 6px #8a6510,0 11px #0e1014}
+.sprite{position:absolute;z-index:-2;background-size:200% 100%;filter:drop-shadow(0 5px 0 #0e101466)}
+body.compare{gap:32px;padding:40px 36px 36px;min-height:auto;align-items:flex-start}
+.compare main{zoom:.6}.compare section{text-align:center}.compare h3{margin:0 0 24px;color:#efe6cf;font-size:25px;letter-spacing:1px}.compare h3 b{color:#e8b030;font-family:Georgia;margin-right:14px}
+@font-face{font-family:Kings;src:url(FourKingsPixel.ttf) format('truetype')}
+.C header,.C h1,.C .menu,.C .primary small,.C .version{font-family:Kings,sans-serif;font-weight:400;font-synthesis:none}
+.C h1{font-size:128px;line-height:164px;word-spacing:-4px;letter-spacing:0;text-shadow:0 8px #8a6510,0 16px #0e1014}
+.C .eyebrow{font-size:32px;height:40px}
+.C .primary{font-size:40px;letter-spacing:2px}
+.C .primary small{font-size:28px}
+.C .new{font-size:34px;letter-spacing:2px}
+.C .bottom{font-size:28px}
+</style><body><script>
+const suits=['♠','♥','♣','♦'], names=['다윗','샤를마뉴','알렉산더','카이사르']
+const palette=[['1b3566','2e5eaa','8fb3f0'],['7e1f12','d9412b','f59a8a'],['0b5a4a','16a085','7fe0c9'],['8a6510','b87333','ffe08a']]
+const crown='<svg class="crown" viewBox="0 0 26 15" shape-rendering="crispEdges"><path fill="#e8b030" d="M1 3h2v2h2v2h4V5h2V2h1V0h2v2h1v3h2v2h4V5h2V3h2v6h-2v3H3V9H1zM3 13h20v2H3z"/><path fill="#ffe08a" d="M1 3h2v3H1zM12 0h2v3h-2zM23 3h2v3h-2zM3 10h20v1H3z"/><path fill="#7e1f12" d="M12 6h2v3h-2z"/></svg>'
+function portrait(c,n){
+ c.width=24;c.height=30
+ const ctx=c.getContext('2d'),[dark,mid,light]=palette[n]
+ const ink='0e1014',gold='e8b030',shine='ffe08a',skin='f2c8a0',shade='c98a62',deep='8a5a3c'
+ const hair=['4a3322','d3d8e0','e8b030','454b5a'][n],shadow=['2a1c12','8d99ae','b87333','1c1f28'][n]
+ function r(x,y,w,h,col){ctx.fillStyle='#'+col;ctx.fillRect(x,y,w,h)}
+ function pair(x,y,w,h,col){r(x,y,w,h,col);r(24-x-w,y,w,h,col)}
+ // Mantle, pauldrons and collar
+ r(7,20,10,10,ink);pair(3,22,6,8,ink);pair(1,24,6,6,ink);r(0,27,24,3,ink)
+ r(3,25,18,5,dark);r(9,23,6,7,mid)
+ pair(2,25,5,5,mid);pair(1,27,2,3,dark);pair(4,23,4,3,light)
+ pair(3,24,4,1,shine);pair(2,25,4,1,gold);pair(6,26,2,4,gold)
+ pair(8,24,2,3,shine);pair(10,26,2,2,gold);r(11,27,2,2,light)
+ // Hair and face
+ r(5,6,14,17,ink);r(4,9,16,11,ink);r(6,5,12,2,ink)
+ r(5,10,14,10,shadow);r(6,7,12,10,hair)
+ pair(4,14,2,4,shade);r(6,11,12,9,shade);r(7,10,9,9,skin);r(8,19,8,3,shade);r(9,19,6,3,skin)
+ r(11,15,2,3,shade);r(12,17,2,1,deep)
+ pair(7,13,4,1,shadow);pair(9,14,2,1,shadow);pair(8,15,2,2,ink);pair(7,15,1,1,'fff8e7')
+ r(10,19,4,1,deep)
+ if(n<2){
+  pair(6,17,2,4,hair);pair(7,20,3,3,hair);r(9,21,6,n?5:3,hair)
+  pair(8,18,3,2,hair);pair(7,20,1,2,shadow);r(12,22,2,n?4:2,shadow)
+  if(n){r(10,25,4,2,hair);r(12,25,1,2,shadow);pair(5,10,2,5,hair)}
+ }
+ if(n===0||n===1){
+  r(5,7,14,3,ink);r(6,6,12,3,gold);r(6,8,12,1,shine)
+  pair(5,3,2,4,ink);pair(6,4,2,3,gold);pair(8,5,2,2,gold)
+  r(10,3,4,4,gold);r(11,1,2,4,shine);r(11,6,2,2,mid)
+  if(n){r(6,3,12,3,dark);r(8,2,8,3,mid);r(11,1,2,6,shine);r(10,2,4,1,shine);pair(6,4,1,3,gold)}
+  else{pair(6,10,2,2,hair);r(8,10,2,1,hair)}
+ }else{
+  if(n===2){r(5,6,15,4,hair);r(8,4,9,4,hair);r(10,3,5,2,shine);pair(4,9,3,4,hair);pair(5,12,2,2,shadow);r(8,9,4,2,shadow);r(9,8,3,2,shine);r(13,7,4,2,shine);r(7,6,3,2,shine)}
+  else{r(7,5,10,4,hair);r(8,5,7,1,'8d99ae');r(8,9,8,2,skin);r(6,10,2,2,shadow);r(15,9,3,1,shade);pair(7,18,1,2,deep)}
+  for(let j=0;j<4;j++){pair(4+j,5+j,2,2,j%2?gold:shine);pair(3+j,7+j,2,1,gold)}
+ }
+}
+function scene(mode){
+ const node=document.createElement('main');node.className=mode
+ let html='<div class="frame">'+'<i class="corner"></i>'.repeat(4)+'</div>'
+ if(mode==='A'){
+  html+='<div class="hall"></div>'
+  for(let i=0;i<35;i++){const x=46+i*173%628,y=100+i*51%300;if(x>150&&x<570)continue
+   html+='<i class="star '+(i%4?'':'big')+'" style="left:'+x+'px;top:'+y+'px"></i>'}
+ }
+ if(mode==='B')html+='<div class="ring"></div>'
+ if(mode!=='C'){
+  for(let i=0;i<4;i++){
+   const [dark,mid,light]=palette[i],a=mode==='A'
+   const left=a?70+i*142:104+i*94,top=(a?401:93)+([1,2].includes(i)?0:a?38:45),angle=(i-1.5)*(a?5:10)
+   html+='<div class="card" style="--dark:#'+dark+';--mid:#'+mid+';--light:#'+light+';left:'+left+'px;top:'+top+'px;transform:rotate('+angle+'deg)"><div class="index">K<em>'+suits[i]+'</em></div>'+(a?'<canvas class="portrait"></canvas><div class="name">'+names[i]+'</div>':'<div class="seal">'+crown+suits[i]+'</div>')+'</div>'
+  }
+ }else{
+  for(const [x,y,id,w] of [[261,404,'spade_melee',108],[567,411,'heart_magic',108],[148,530,'club_ranged',108],[495,618,'diamond_melee',108],[423,404,'',65],[450,481,'',65],[403,555,'',65],[372,636,'',65],[354,696,'',65]]){
+   const src=id?'units/unit_'+id+'_t3_idle':'enemies/enemy_all_soldier_walk'
+   html+='<i class="sprite" style="left:'+(x-w/2)+'px;top:'+(y-w/2)+'px;width:'+w+'px;height:'+w+'px;background-image:url(../../game/assets/'+src+'.png)"></i>'
+  }
+ }
+ html+='<header>'+(mode==='B'?'':crown)+'<div class="eyebrow">포커 디펜스</div><h1>네 왕</h1></header>'
+ if(mode!=='C')html+='<div class="line">◆</div>'
+ html+='<div class="menu"><div class="primary">이어하기<small>12 라운드</small></div><div class="new">새 게임</div><div class="bottom">기록<b></b>설정<b></b>종료</div></div><div class="version">v1.0.0</div>'
+ node.innerHTML=html
+ node.querySelectorAll('canvas').forEach(portrait)
+ return node
+}
+const mode=location.hash.slice(1)
+if(mode==='backdrop'){
+ const screen=scene('C')
+ screen.querySelector('.menu').remove()
+ screen.querySelector('.version').remove()
+ document.body.append(screen)
+}else if(['A','B','C'].includes(mode)){document.body.append(scene(mode))}
+else{
+ document.body.className='compare'
+ ;['네 왕의 집결','왕의 카드 테이블','전쟁의 서막'].forEach((title,i)=>{
+  const item=document.createElement('section'),m='ABC'[i]
+  item.innerHTML='<h3><b>'+m+'</b>'+title+'</h3>'
+  item.append(scene(m));document.body.append(item)
+ })
+}
+</script></body></html>

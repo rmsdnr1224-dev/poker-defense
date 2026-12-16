@@ -10,54 +10,86 @@ var stats_dim: Control
 var stats_lbl: Label
 
 
+const PIXEL := preload("res://fonts/FourKingsPixel.ttf")
+const TITLE := preload("res://assets/ui/ui_all_battle_title.png")
+
+
+func _menu_button(caption: String, action: Callable, rect: Rect2, fs: int, fg: Color) -> Button:
+	var button := UI.button(caption, action, Color.TRANSPARENT, fg, rect.size, fs, 0)
+	button.add_theme_font_override("font", PIXEL)
+	button.position = rect.position
+	add_child(button)
+	return button
+
+
+func _build_menu() -> void:
+	# C안의 전장과 로고만 배경에 포함. 버튼, 진행 라운드, 버전은 실행 시 표시한다.
+	var bg := TextureRect.new()
+	bg.texture = TITLE
+	bg.mouse_filter = MOUSE_FILTER_IGNORE
+	bg.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(bg)
+
+	var resume := SaveData.has_run()
+	var primary := _menu_button("이어하기" if resume else "새 게임", Game.play.bind(resume),
+		Rect2(104, 854, 512, 100), 40, Color("fff8e7"))
+	UI.paint(primary, Color("7e1f12"), Color("fff8e7"), 10, Color("ffe08a"))
+	primary.add_theme_color_override("font_shadow_color", Color("12261f"))
+	primary.add_theme_constant_override("shadow_offset_y", 3)
+	for state in ["normal", "hover", "pressed"]:
+		var style := primary.get_theme_stylebox(state) as StyleBoxFlat
+		style.set_border_width_all(3)
+		style.shadow_color = Color("8a6510")
+		style.shadow_size = 1
+		style.shadow_offset = Vector2(0, 2 if state == "pressed" else 6)
+	var inset := Panel.new()
+	inset.mouse_filter = MOUSE_FILTER_IGNORE
+	inset.position = Vector2(3, 3)
+	inset.size = primary.size - Vector2(6, 6)
+	inset.add_theme_stylebox_override("panel", UI.box(Color.TRANSPARENT, 7, Color("4a3322"), 5))
+	primary.add_child(inset)
+	if resume:
+		primary.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for state in ["normal", "hover", "pressed"]:
+			var style := primary.get_theme_stylebox(state) as StyleBoxFlat
+			style.content_margin_left = 88
+		var divider := ColorRect.new()
+		divider.color = Color("ffe08a77")
+		divider.mouse_filter = MOUSE_FILTER_IGNORE
+		divider.position = Vector2(268, 34)
+		divider.size = Vector2(2, 32)
+		primary.add_child(divider)
+		var progress := UI.label("%d 라운드" % int(SaveData.data.run.get("round", 1)), 28, Color("ffe08a"))
+		progress.add_theme_font_override("font", PIXEL)
+		progress.position = Vector2(284, 0)
+		progress.size = Vector2(164, 100)
+		primary.add_child(progress)
+		var fresh := _menu_button("새 게임", Game.play.bind(false), Rect2(104, 979, 512, 82), 34, Color("efe6cf"))
+		UI.paint(fresh, Color("1c1f28"), Color("efe6cf"), 10, Color("a07444"))
+
+	var base_y := 1083 if resume else 980
+	for i in 3:
+		_menu_button(["기록", "설정", "종료"][i], [_open_stats, _open_setting, _quit][i],
+			Rect2(173 + 125 * i, base_y, 124, 84), 28, Color("d3d8e0"))
+		if i < 2:
+			var dot := ColorRect.new()
+			dot.color = Color("a07444")
+			dot.position = Vector2(298 + i * 125, base_y + 38)
+			dot.size = Vector2(6, 6)
+			dot.rotation = PI / 4
+			dot.mouse_filter = MOUSE_FILTER_IGNORE
+			add_child(dot)
+	var version := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 20, Color("a7b1c2"))
+	version.add_theme_font_override("font", PIXEL)
+	version.position = Vector2(0, 1199)
+	version.size = Vector2(720, 34)
+	add_child(version)
+
+
 func _ready() -> void:
 	theme = UI.theme()
 	Bgm.play("menu")
-	# 배경 240×427 1배 원본을 ×3 (= 720×1281, 맨 아래 1px은 화면에서 잘림 — 결정 20)
-	var bg := TextureRect.new()
-	bg.texture = UI.tex3("ui_all_startbg")
-	bg.set_anchors_preset(PRESET_FULL_RECT)
-	add_child(bg)
-	# 배치는 style-guide-v2 6장 / ui-spec 4장 표 (논리 y × 3)
-	var medals := HBoxContainer.new()
-	medals.add_theme_constant_override("separation", 6 * UI.UI_SCALE)
-	medals.alignment = BoxContainer.ALIGNMENT_CENTER
-	medals.position = Vector2(0, 50 * UI.UI_SCALE)
-	medals.size = Vector2(240 * UI.UI_SCALE, 12 * UI.UI_SCALE)
-	for i in Balance.SUITS.size():
-		var m := TextureRect.new()
-		m.texture = UI.icon3("ui_all_medal", i, 12)
-		medals.add_child(m)
-	add_child(medals)
-	var logo := TextureRect.new()  # 로고 틀 200×54 (글자는 아래 Label, 결정 47)
-	logo.texture = UI.tex3("ui_all_logo_frame")
-	logo.position = Vector2(20, 76) * UI.UI_SCALE
-	add_child(logo)
-	var title := UI.label("포커 디펜스: 네 왕", 52, UI.GOLD)
-	title.position = Vector2(20, 86) * UI.UI_SCALE
-	title.size = Vector2(200, 34) * UI.UI_SCALE
-	title.add_theme_color_override("font_outline_color", Color("1c1f28"))
-	title.add_theme_constant_override("outline_size", 8)
-	add_child(title)
-	var sub := UI.label("패를 뽑아 병사를 소환하는 디펜스", 24, Color("efe6cf"))
-	sub.position = Vector2(20, 134) * UI.UI_SCALE
-	sub.size = Vector2(200, 14) * UI.UI_SCALE
-	add_child(sub)
-	var menu := [["시작", Game.play, "go"]]
-	if SaveData.has_run():  # 이어하기: 저장된 판이 있을 때만 (백로그 6번)
-		menu.append(["이어하기 (R%d)" % int(SaveData.data.run.get("round", 1)), func(): Game.play(true), "danger"])
-	menu.append(["설정", _open_setting, "normal"])
-	menu.append(["종료", _quit, "normal"])
-	for i in menu.size():  # 버튼 128×32 논리px, y 186 부터 44 간격 (3개면 186/230/274 = 표 그대로)
-		var spec: Array = menu[i]
-		var b := UI.button(spec[0], spec[1], UI.BTN, Color("efe6cf"), Vector2(128, 32) * UI.UI_SCALE, 34)
-		UI.skin(b, spec[2], Color("efe6cf"))
-		b.position = Vector2(56, 186 + i * 44) * UI.UI_SCALE
-		add_child(b)
-	var ver := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 18, Color("6b7385"))
-	ver.position = Vector2(20, 410) * UI.UI_SCALE
-	ver.size = Vector2(200, 10) * UI.UI_SCALE
-	add_child(ver)
+	_build_menu()
 
 	var m := UI.modal(self, "설정")
 	setting_dim = m[0]

@@ -52,3 +52,6 @@
 - 전장 초원 — A4에 기록한 Slynyrd Top Down Tiles의 반복 완화 기법 적용. 길가와 외곽에 잎과 돌을 묶고 배치 칸 중앙은 비움.
 - A85 — A4 칩벽의 면 타원과 띠를 16px 폭에 적용. 기존 타일 반복 완화 기법으로 외곽에 침엽수·활엽수·어린 나무를 분산.
 - A86 — A4 칩 작도 원칙 유지. 12×8 윗면과 3px 옆면을 겹쳐 20더미로 구성하고 체력에 맞춰 개별 낙하.
+- A89 — Interface In Game의 Overlay·Card Game·Strategy 분류 참고. 선택한 패의 예시를 목록 위에 고정하고 병과·숙적·특수 칸 설명을 탭으로 분리. https://interfaceingame.com/screenshots/?elements=overlay
+- A91 — Interface In Game Menu / Slay the Spire 시작 화면 참고. 제목과 주요 행동을 분리하고 저장된 판이 있으면 이어하기를 강조. https://interfaceingame.com/screenshots/slay-the-spire-main-menu/
+- A94 — Interface In Game / Slay the Spire의 카드 선택 화면 참고. 카드별 조작을 같은 열에 두고 족보별 확률은 별도 안내창에서 비교. https://interfaceingame.com/screenshots/slay-the-spire-choose-a-card/
