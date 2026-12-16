@@ -22,6 +22,7 @@
 ## 하지 않는 것
 - 게임 규칙·수치 변경 (제안은 보고서에), 프로그램 설치, 계정 생성·로그인·결제·스토어 작업
 - `docs/backlog.md`의 '막힘' 항목 시작
+- 개발자 본명을 GitHub(커밋 메시지·작성자·문서·PR·이슈)에 쓰지 않는다. 사람을 가리킬 땐 "개발자"
 
 ## 아트 규칙
 - 도트, 팔레트 `docs/art/poker-defense.gpl` 43색만. 제작 도구 `art/build_sprites.py` (격자 txt → `game/assets/` PNG)
