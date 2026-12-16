@@ -7,7 +7,7 @@ Godot는 self-contained 모드: 데이터는 `D:\gamedev\_tools\editor_data\` (�
 - `project.godot`: 세로 고정(orientation=1), 720x1280, GL Compatibility, etc2/astc 텍스처 압축 켜짐
 - `build/`는 gitignore 됨
 
-## ② 없는 것 (근욱 님이 직접 할 일)
+## ② 없는 것 (개발자가 직접 할 일)
 1. **JDK 17**: `java` 없음, JAVA_HOME 없음, 에디터 설정 `java_sdk_path`도 빈 값. JDK 17 설치 후 에디터 설정(Export > Android > Java SDK Path)에 지정
 2. **Android SDK**: 설정에 적힌 `%LOCALAPPDATA%\Android\Sdk` 폴더가 실제로는 없음(ANDROID_HOME도 없음). Android Studio 또는 command-line tools(https://developer.android.com/studio)로 설치: platform-tools, build-tools, platforms, cmdline-tools. 필요한 정확한 버전은 Godot 4.7 공식 문서(Exporting for Android) 확인 필요
 3. **Android 빌드 템플릿**: `game/android/` 없음 → 에디터 Project > Install Android Build Template
@@ -18,5 +18,5 @@ Godot는 self-contained 모드: 데이터는 `D:\gamedev\_tools\editor_data\` (�
 `D:\gamedev\_tools\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\gamedev\poker-defense\game --export-debug "Android" D:\gamedev\poker-defense\build\test.apk`
 
 ## ④ 프로젝트 쪽에서 미리 할 것
-- Android 프리셋 추가 시: 패키지명(예: com.keunuk.pokerdefense), 아키텍처 arm64-v8a, 화면 방향은 project.godot 설정(세로)을 따름
+- Android 프리셋 추가 시: 패키지명(예: com.example.pokerdefense), 아키텍처 arm64-v8a, 화면 방향은 project.godot 설정(세로)을 따름
 - 앱 이름·아이콘 확인

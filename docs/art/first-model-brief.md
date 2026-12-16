@@ -1,11 +1,11 @@
 # 첫 3D 모델 제작 브리프 — ♥ 샤를마뉴 근접 유닛
 
-받는 분: 근욱 님 (ZBrush · 3ds Max · Substance Painter)
+받는 분: 개발자 (ZBrush · 3ds Max · Substance Painter)
 작성: 아트 팀원 / 2026-11-24
 근거: `docs/decisions.md` 4·5·7·8·9·10·11·12·15·16번, `docs/art/style-guide-v2.md` 1~4장, 팔레트 `docs/art/poker-defense.gpl`
 목표물: **유닛 1종** `unit_heart_melee` — 최종 결과물은 **24×24 도트 스프라이트**
 
-> **보류 (결정 32, 2026-11-24 21:00)**: 총괄 방향 변경으로 **근욱 님의 3D 모델 제작은 하지 않는다**. 아트는 팀이 직접 도트로 만든다(`docs/art/pixel-symbols.md`). 이 문서는 나중에 3D 경로를 다시 열 때를 위한 기록이다. **지금 이 브리프대로 작업을 시작하지 말 것.**
+> **보류 (결정 32, 2026-11-24 21:00)**: 총괄 방향 변경으로 **개발자의 3D 모델 제작은 하지 않는다**. 아트는 팀이 직접 도트로 만든다(`docs/art/pixel-symbols.md`). 이 문서는 나중에 3D 경로를 다시 열 때를 위한 기록이다. **지금 이 브리프대로 작업을 시작하지 말 것.**
 
 > 이 유닛은 **파이프라인 검증용 1호**입니다 (style-guide-v2 7-2 P1 맨 위). 멋을 내는 것보다 **아래 수치대로 맞추는 것**이 중요합니다. 이 1종이 통과하면 같은 몸체로 나머지 11종을 찍어냅니다.
 
@@ -136,7 +136,7 @@
 
 ## 7. 제출한 뒤의 흐름 (팀 쪽 작업)
 
-1. 근욱 님이 `unit_heart_melee.fbx` 제출
+1. 개발자가 `unit_heart_melee.fbx` 제출
 2. 팀이 **Blender 명령줄 스크립트**로 일괄 렌더 (style-guide-v2 4-2 규격: 직교 카메라 35°, 태양광 왼쪽 위, EEVEE, 안티에일리어싱 끔, 투명 배경, View Transform Standard, **24×24 그대로**)
    → `unit_heart_melee_idle_00.png` … 낱장 PNG
 3. Aseprite에서 팔레트 고정(43색 Indexed) → 1px 외곽선 `#1C1F28` → ♥ 5×5 기호 찍기 → 1픽셀 손 보정 (style-guide-v2 4-3)

@@ -2,7 +2,7 @@
 
 터널 주소(`play.ps1`)는 PC가 켜져 있어야 하고 재시작하면 바뀐다. itch.io 에 올리면 주소가 고정되고 PC와 무관하게 열린다.
 
-## 올리는 법 (근욱 님, 로그인이 필요해서 제가 못 합니다)
+## 올리는 법 (개발자, 로그인이 필요해서 제가 못 합니다)
 
 1. zip 준비: `game\tools\pack_itch.ps1` → `game\build\poker-defense-web.zip` (약 15MB)
 2. itch.io 로그인 → 오른쪽 위 계정 메뉴 → **Upload new project**
