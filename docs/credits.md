@@ -14,6 +14,7 @@
 | game/assets/sfx/big.ogg | impactBell_heavy_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/boss.ogg | impactMetal_heavy_000.ogg (Impact Sounds) | Kenney Vleugels | https://kenney.nl/assets/impact-sounds | CC0 | 없음 (파일명만 변경) |
 | game/assets/sfx/over.ogg | bong_001.ogg (Interface Sounds) | Kenney Vleugels | https://kenney.nl/assets/interface-sounds | CC0 | 없음 (파일명만 변경) |
+| game/fonts/FourKingsPixel.ttf | 같음 (art/preview/ 사본 포함) | 이 프로젝트에서 자체 제작 (GPT) | - | 자체 제작 | - |
 
 
 효과음은 위 표의 kenney.nl CC0 음원(ogg) 8개입니다. 원본 zip 3개는 `assets_src/external/kenney.nl/` 에 그대로 두었습니다.
