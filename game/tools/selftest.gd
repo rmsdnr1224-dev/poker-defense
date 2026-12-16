@@ -15,6 +15,7 @@ func _initialize() -> void:
 	fails += _save_resume(sd, root.get_node("Game"))
 	fails += _vol_migrate(sd)
 	fails += _smoke()
+	fails += _company_sequence()
 	if backup.is_empty():
 		sd.clear_run()
 	else:
@@ -25,6 +26,42 @@ func _initialize() -> void:
 	else:
 		print("SELFTEST OK")
 		quit(0)
+
+
+## 일반 적 순번은 매 웨이브 0부터 시작하고 숙적은 세지 않는다.
+## 기존 전투 난수는 모든 적의 좌우 위치 1회, 일반 적의 속도 1회뿐이다.
+func _company_sequence() -> int:
+	var g = load("res://scenes/game.tscn").instantiate()
+	g.autosave = false
+	var fails := 0
+	var draws := 0
+	seed(20261124)
+	for wave in range(1, Balance.LAST + 1):
+		g.round_no = wave
+		g.spawn_q.clear()
+		g.enemies.clear()
+		g._build_wave()
+		var index := 0
+		for entry in g.spawn_q:
+			g._spawn(entry)
+			draws += 1
+			if entry.boss:
+				continue
+			draws += 1
+			if g.enemies.back().style != index % 8:
+				print("FAIL 일반 적 외형: R%d #%d" % [wave, index])
+				fails += 1
+				break
+			index += 1
+	var actual := randi()
+	seed(20261124)
+	for i in draws:
+		randf()
+	if actual != randi():
+		print("FAIL 적 등장 난수 소비량 변경")
+		fails += 1
+	g.free()
+	return fails
 
 
 func _hands() -> int:
@@ -54,6 +91,7 @@ func _hands() -> int:
 ## 이름이 틀리거나 프레임 수가 달라지면 화면에서만 티가 나므로 여기서 잡는다
 func _assets() -> int:
 	var want := [["enemy_all_soldier_walk", 16, 16, 2], ["map_all_floor", 240, 510, 1], ["map_all_road", 60, 510, 1],
+		["enemy_all_company_walk", 16, 16, 32],
 		["map_all_high", 30, 30, 1], ["map_all_narrow", 30, 30, 1],
 		["fx_all_rank_base", 28, 8, 10], ["fx_all_sparkle", 5, 5, 4], ["fx_all_slash", 16, 16, 4],
 		["fx_all_arrow", 8, 3, 1], ["fx_all_magic_ring", 52, 52, 5], ["fx_all_chip_shard", 3, 3, 4],

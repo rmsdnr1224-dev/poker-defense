@@ -5,6 +5,8 @@
 ## 전투는 계산식 판정, 고정 시간 간격(1/60초)으로 진행.
 
 const B := preload("res://scripts/balance.gd")
+const COMPANY_STYLES := 8
+const COMPANY_WALK := [4, B.WALK_MS]
 const TOP_BAR_H := 72.0
 const HUD_H := TOP_BAR_H + 48.0
 const WALL_BAR_W := 432.0
@@ -487,7 +489,9 @@ func _build_wave() -> void:
 	for k in boss.size():
 		spawn_q.append({"t": k * B.BOSS_SPAWN_GAP, "boss": true, "suit": boss[k], "o": spawn_q.size()})
 	for i in n:
-		spawn_q.append({"t": 1.0 + i * gap, "boss": false, "suit": "", "o": spawn_q.size()})
+		# 숙적 수와 무관하게 일반 적의 등장 순번만으로 외형을 정한다.
+		spawn_q.append({"t": 1.0 + i * gap, "boss": false, "suit": "", "o": spawn_q.size(),
+			"style": i % COMPANY_STYLES})
 	spawn_q.sort_custom(func(a, b): return a.t < b.t or (a.t == b.t and a.o < b.o))
 
 
@@ -496,6 +500,7 @@ func _spawn(q: Dictionary) -> void:
 	var off := -B.ENEMY_OFF + randf() * (2.0 * B.ENEMY_OFF)  # 길 안에서의 좌우 자리 (곡선 중심 기준)
 	enemies.append({"x": path_x(B.SPAWN_Y) + off, "off": off, "lane": -1, "y": B.SPAWN_Y, "hp": hp, "max": hp,
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0, "arm": enemy_armor(round_no, q.boss),
+		"style": q.get("style", 0),
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
 		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
 
@@ -1115,7 +1120,9 @@ func _draw_field() -> void:
 				mid, sz, sz, _anim(clock, [2, B.BOSS_ATK_MS if hit else B.WALK_MS]), mod)
 			_text(Vector2(e.x, e.y + sz * S / 2 + 14), B.RIVAL[e.suit], 18, Color.WHITE, 4)
 		else:
-			_spr_mid("enemy_all_soldier_walk", mid, sz, sz, _anim(clock + e.x * 0.01, [2, B.WALK_MS]), mod)
+			var style: int = e.style
+			var step_frame := _anim(clock + style * 0.07, COMPANY_WALK)
+			_spr_mid("enemy_all_company_walk", mid, sz, sz, style * COMPANY_WALK[0] + step_frame, mod)
 		if not e.boss and e.y <= B.WALL_Y + 14:
 			var group: Vector3 = groups.get(e.lane, Vector3.ZERO)
 			groups[e.lane] = group + Vector3(e.hp, e.max, 1)

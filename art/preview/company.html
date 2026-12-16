@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>네 왕 · 진군하는 병사들</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1014;color:#efe6cf;font-family:"Malgun Gothic",sans-serif}
+main{width:1080px;margin:auto;padding:36px 42px 40px;background:#12261f}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+h1{font-size:30px;margin:0;letter-spacing:1px}small{font-size:18px;color:#ffe08a;letter-spacing:3px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}article{background:#1e3b33;border:2px solid #2e5546;border-radius:6px;text-align:center}
+b{display:block;background:#1c1f28;font-size:21px;line-height:52px}
+i{display:block;width:160px;height:160px;margin:14px auto;background:url(../../game/assets/enemies/enemy_all_company_walk.png);background-size:3200% 100%;background-position-x:calc(var(--i)*-640px);image-rendering:pixelated;animation:walk .6s steps(4) infinite}
+@keyframes walk{to{background-position-x:calc((var(--i) + 1)*-640px)}}
+</style><main><header><h1>네 왕　·　일반 병사</h1><small>16 × 16　 /　 4 FRAMES</small></header><section></section></main>
+<script>
+["볏투구병","늑대 가죽병","잿빛 두건병","원형 방패병","깃털 정찰병","뿔투구병","군기병","철갑 망토병"].forEach((n,i)=>document.querySelector("section").insertAdjacentHTML('beforeend','<article><i style="--i:'+i+'"></i><b>'+n+'</b></article>'))
+if(location.hash)document.getAnimations().forEach(a=>{a.pause();a.currentTime=+location.hash.slice(1)*150})
+</script></html>

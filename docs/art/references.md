@@ -55,3 +55,4 @@
 - A89 — Interface In Game의 Overlay·Card Game·Strategy 분류 참고. 선택한 패의 예시를 목록 위에 고정하고 병과·숙적·특수 칸 설명을 탭으로 분리. https://interfaceingame.com/screenshots/?elements=overlay
 - A91 — Interface In Game Menu / Slay the Spire 시작 화면 참고. 제목과 주요 행동을 분리하고 저장된 판이 있으면 이어하기를 강조. https://interfaceingame.com/screenshots/slay-the-spire-main-menu/
 - A94 — Interface In Game / Slay the Spire의 카드 선택 화면 참고. 카드별 조작을 같은 열에 두고 족보별 확률은 별도 안내창에서 비교. https://interfaceingame.com/screenshots/slay-the-spire-choose-a-card/
+- A95 — 기존 A3의 Guacamelee 외곽선과 회색 적군 구분을 유지. Kingdom Rush Battles 장갑 분류 자료 참고. 8종 모두 같은 일반 적이며 외형에 따른 능력 차이는 없음. https://support.ironhidegames.com/support/solutions/articles/4000223666-armor-types-breakdown-kingdom-rush-battles-guide
