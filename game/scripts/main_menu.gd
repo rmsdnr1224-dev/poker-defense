@@ -10,80 +10,95 @@ var stats_dim: Control
 var stats_lbl: Label
 
 
-const PIXEL := preload("res://fonts/FourKingsPixel.ttf")
+const Table := preload("res://scripts/pixel_table.gd")
 const TITLE := preload("res://assets/ui/ui_all_battle_title.png")
+var table := Table.new()
 
 
-func _menu_button(caption: String, action: Callable, rect: Rect2, fs: int, fg: Color) -> Button:
-	var button := UI.button(caption, action, Color.TRANSPARENT, fg, rect.size, fs, 0)
-	button.add_theme_font_override("font", PIXEL)
+func _menu_button(caption: String, action: Callable, rect: Rect2, fs: int, primary := false) -> Button:
+	var button := UI.button(caption, action, Color.TRANSPARENT, Table.PAPER, rect.size, fs, 0)
+	button.add_theme_font_override("font", Table.PIXEL)
+	table.button(button, Color("205741") if primary else Table.WOOD, Table.GOLD if primary else Table.BRASS)
 	button.position = rect.position
 	add_child(button)
 	return button
 
 
+func _suit_trim() -> void:
+	# 전장 카드와 같은 24px 문양을 정수 배율로 표시한다.
+	for x in [105, 483]:
+		var rule := ColorRect.new()
+		rule.color = Color("a07444")
+		rule.position = Vector2(x, 810)
+		rule.size = Vector2(132, 3)
+		rule.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(rule)
+	for i in 4:
+		var mark := TextureRect.new()
+		mark.texture = table.mark(["♠", "♥", "♣", "♦"][i])
+		mark.texture_filter = TEXTURE_FILTER_NEAREST
+		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mark.position = Vector2(255 + i * 54, 787)
+		mark.size = Vector2(48, 48)
+		mark.modulate = Color("ffe08a") if i % 2 == 0 else Color("ed8455")
+		mark.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(mark)
+
+
 func _build_menu() -> void:
-	# C안의 전장과 로고만 배경에 포함. 버튼, 진행 라운드, 버전은 실행 시 표시한다.
 	var bg := TextureRect.new()
 	bg.texture = TITLE
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
+	_suit_trim()
 
 	var resume := SaveData.has_run()
 	var primary := _menu_button("이어하기" if resume else "새 게임", Game.play.bind(resume),
-		Rect2(104, 854, 512, 100), 40, Color("fff8e7"))
-	UI.paint(primary, Color("7e1f12"), Color("fff8e7"), 10, Color("ffe08a"))
-	primary.add_theme_color_override("font_shadow_color", Color("12261f"))
-	primary.add_theme_constant_override("shadow_offset_y", 3)
-	for state in ["normal", "hover", "pressed"]:
-		var style := primary.get_theme_stylebox(state) as StyleBoxFlat
-		style.set_border_width_all(3)
-		style.shadow_color = Color("8a6510")
-		style.shadow_size = 1
-		style.shadow_offset = Vector2(0, 2 if state == "pressed" else 6)
-	var inset := Panel.new()
-	inset.mouse_filter = MOUSE_FILTER_IGNORE
-	inset.position = Vector2(3, 3)
-	inset.size = primary.size - Vector2(6, 6)
-	inset.add_theme_stylebox_override("panel", UI.box(Color.TRANSPARENT, 7, Color("4a3322"), 5))
-	primary.add_child(inset)
+		Rect2(105, 854, 510, 102), 42, true)
 	if resume:
-		primary.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		for state in ["normal", "hover", "pressed"]:
-			var style := primary.get_theme_stylebox(state) as StyleBoxFlat
-			style.content_margin_left = 88
-		var divider := ColorRect.new()
-		divider.color = Color("ffe08a77")
-		divider.mouse_filter = MOUSE_FILTER_IGNORE
-		divider.position = Vector2(268, 34)
-		divider.size = Vector2(2, 32)
-		primary.add_child(divider)
-		var progress := UI.label("%d 라운드" % int(SaveData.data.run.get("round", 1)), 28, Color("ffe08a"))
-		progress.add_theme_font_override("font", PIXEL)
-		progress.position = Vector2(284, 0)
-		progress.size = Vector2(164, 100)
+		# 버튼 중심을 기준으로 제목과 진행 라운드를 두 줄로 배치한다.
+		primary.accessibility_name = "이어하기"
+		primary.text = ""
+		var resume_label := UI.label("이어하기", 36, Table.PAPER)
+		resume_label.add_theme_font_override("font", Table.PIXEL)
+		resume_label.position = Vector2(0, 14)
+		resume_label.size = Vector2(510, 42)
+		primary.add_child(resume_label)
+		var progress := UI.label("%d 라운드" % int(SaveData.data.run.get("round", 1)), 24, Color("ffe08a"))
+		progress.add_theme_font_override("font", Table.PIXEL)
+		progress.position = Vector2(0, 56)
+		progress.size = Vector2(510, 32)
 		primary.add_child(progress)
-		var fresh := _menu_button("새 게임", Game.play.bind(false), Rect2(104, 979, 512, 82), 34, Color("efe6cf"))
-		UI.paint(fresh, Color("1c1f28"), Color("efe6cf"), 10, Color("a07444"))
+		_menu_button("새 게임", Game.play.bind(false), Rect2(105, 974, 510, 84), 32)
 
-	var base_y := 1083 if resume else 980
+	var base_y := 1076 if resume else 974
 	for i in 3:
 		_menu_button(["기록", "설정", "종료"][i], [_open_stats, _open_setting, _quit][i],
-			Rect2(173 + 125 * i, base_y, 124, 84), 28, Color("d3d8e0"))
-		if i < 2:
-			var dot := ColorRect.new()
-			dot.color = Color("a07444")
-			dot.position = Vector2(298 + i * 125, base_y + 38)
-			dot.size = Vector2(6, 6)
-			dot.rotation = PI / 4
-			dot.mouse_filter = MOUSE_FILTER_IGNORE
-			add_child(dot)
+			Rect2(105 + 176 * i, base_y, 158, 84), 28)
 	var version := UI.label("v" + str(ProjectSettings.get_setting("application/config/version", "")), 20, Color("a7b1c2"))
-	version.add_theme_font_override("font", PIXEL)
+	version.add_theme_font_override("font", Table.PIXEL)
 	version.position = Vector2(0, 1199)
 	version.size = Vector2(720, 34)
 	add_child(version)
+
+
+func _menu_modal(title: String) -> Array:
+	var modal := UI.modal(self, title)
+	var panel: PanelContainer = modal[1].get_parent()
+	panel.add_theme_stylebox_override("panel", table.frame(Color("292027"), Table.BRASS, Vector2(28, 24)))
+	var heading: Label = modal[1].get_child(0)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_color_override("font_color", Color("ffe08a"))
+	return modal
+
+
+func _style_buttons(node: Node) -> void:
+	if node is Button:
+		table.button(node, Table.WOOD)
+		return
+	for child in node.get_children():
+		_style_buttons(child)
 
 
 func _ready() -> void:
@@ -91,31 +106,26 @@ func _ready() -> void:
 	Bgm.play("menu")
 	_build_menu()
 
-	var m := UI.modal(self, "설정")
+	var m := _menu_modal("설정")
 	setting_dim = m[0]
 	speed_btn = UI.button("", _toggle_speed, UI.BTN, Color("efe6cf"), Vector2(150, 56))
-	UI.skin(speed_btn)
 	m[1].add_child(UI.row("시작 배속", speed_btn))
 	UI.settings_rows(m[1])  # 언어 + 소리 (전장 설정 창과 같은 내용)
 	var tb := UI.button("안내 다시 보기", func():
 		SaveData.data.tutorial_done = false
 		SaveData.save()
 		tb_note.text = "다음 판에서 다시 보여드려요", UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(tb)
 	m[1].add_child(tb)
 	tb_note = _note("", 20)
 	m[1].add_child(tb_note)
 	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(cr)
 	m[1].add_child(cr)
 	var st := UI.button("기록 보기", func(): _open_stats(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(st)
 	m[1].add_child(st)
 	var sc := UI.button("닫기", func(): setting_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(sc)
 	m[1].add_child(sc)
 
-	m = UI.modal(self, "크레딧")
+	m = _menu_modal("크레딧")
 	credits_dim = m[0]
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 700
@@ -125,24 +135,23 @@ func _ready() -> void:
 	scroll.add_child(cl)
 	m[1].add_child(scroll)
 	var cc := UI.button("닫기", func(): credits_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(cc)
 	m[1].add_child(cc)
 
-	m = UI.modal(self, "플레이 기록")
+	m = _menu_modal("플레이 기록")
 	stats_dim = m[0]
 	stats_lbl = _note("", 22)
 	stats_lbl.custom_minimum_size.x = 500
 	m[1].add_child(stats_lbl)
 	var xc := UI.button("닫기", func(): stats_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(xc)
 	m[1].add_child(xc)
 
-	m = UI.modal(self, "종료")
+	m = _menu_modal("종료")
 	quit_dim = m[0]
 	m[1].add_child(_note("웹 버전에서는 창(탭)을 닫아 주세요.", 21))
 	var qc := UI.button("확인", func(): quit_dim.hide(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
-	UI.skin(qc)
 	m[1].add_child(qc)
+	for modal in [setting_dim, credits_dim, stats_dim, quit_dim]:
+		_style_buttons(modal)
 	_sync()
 
 

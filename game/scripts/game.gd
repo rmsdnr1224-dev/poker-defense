@@ -63,6 +63,9 @@ var pulse := false
 var clock := 0.0
 var autosave := true  # 봇 테스트(tools/balance_test.gd)는 파일 쓰기를 끈다
 var _tex_cache := {}
+var _wall_edge: Texture2D
+var _wall_back: Texture2D
+var _meadow: Texture2D
 var _road_tex: Texture2D  # 길 510줄을 한 장으로 미리 붙인 것 (매 프레임 1500번 그리던 것을 1번으로)
 var _road_pos := Vector2.ZERO  # 그 한 장의 왼쪽 위 (논리 px)
 var _grid_lines := PackedVector2Array()  # 배치 격자 점선 (길이 고정이라 한 번만 계산)
@@ -91,6 +94,9 @@ var timer_lbl: Label
 var hand_lbl: Label
 var top_btns := []
 var bot_btns := []
+const Meadow := preload("res://scripts/meadow.gd")
+const Table := preload("res://scripts/pixel_table.gd")
+var table := Table.new()
 var card_boxes := []
 var card_lbls := []  # [숫자, 문양, 병과, 카드 바탕] × 5
 var all_btn: Button
@@ -99,6 +105,8 @@ var summon_preview: Label
 var sel_lbl: Label
 var tray: HBoxContainer
 var up_btns := {}
+var upgrade_info := {}
+var tray_scroll: ScrollContainer
 var card_btn: Button
 var go_btn: Button
 var act_bar: PanelContainer
@@ -186,11 +194,27 @@ func _damage_stacks(hit_x: float, animate := true) -> void:
 
 
 func _draw_stacks() -> void:
+	if _road_tex != null:
+		if _wall_back == null:
+			_wall_back = Meadow.wall_back(_meadow, _road_tex, int(_road_pos.x))
+		field.draw_texture_rect(_wall_back, Rect2(0, 0, B.WORLD_W, B.TOP), false)
 	for i in stack_heights.size():
 		var height := stack_heights[i]
 		if height > 0:
 			var y := (LAYERS - height) * 3
 			_spr_part("wall_all_chips_1", Vector2(i * 12, y), Rect2(i * 12, 0, 12, 20 - y))
+	# 남은 더미의 연속 구간만 그려서 빈자리에는 그림자가 남지 않는다.
+	if _wall_edge == null:
+		_wall_edge = Meadow.wall_edge()
+	var first := 0
+	for i in range(stack_heights.size() + 1):
+		if i < stack_heights.size() and stack_heights[i] > 0:
+			continue
+		if i > first:
+			var region := Rect2(first * 12, 0, (i - first) * 12, _wall_edge.get_height())
+			var dst := Rect2(Vector2(region.position.x * S, B.TOP - 2 * S), region.size * S)
+			field.draw_texture_rect_region(_wall_edge, dst, region)
+		first = i + 1
 
 
 func _draw_falling_chips() -> void:
@@ -822,7 +846,7 @@ func _process(delta: float) -> void:
 		var sec := ceili(timer)
 		timer_lbl.text = "%d초" % sec
 		timer_lbl.add_theme_color_override("font_color", Color("f59a8a") if sec <= 5 else FieldGuide.GOLD)
-		go_btn.text = "시작 (%d)" % sec
+		go_btn.text = "시작  ·  %d초" % sec
 	elif phase == "wave":
 		go_btn.text = "웨이브 중"
 		if _hud_signature() != _hud_key:  # 칩·칩벽이 그대로면 글자·색을 매 프레임 다시 쓰지 않는다
@@ -1028,6 +1052,7 @@ func _bake_road() -> void:
 	if src.is_compressed():
 		src.decompress()
 	src.convert(Image.FORMAT_RGBA8)
+	Meadow.edge_stones(src)
 	var y0 := int(B.TOP / S)
 	var parts := []  # [놓을 논리 좌표, 원본에서 자를 영역]
 	for yd in 17 * 30:
@@ -1059,7 +1084,9 @@ func _draw_field() -> void:
 	var jit := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * SHAKE_PX * (shake / SHAKE_SEC)
 	f.draw_set_transform((_off() - cam * cam_s + jit).round(), 0, Vector2(cam_s, cam_s))
 	# 연속 초원 위에 투명한 특수 칸만 겹친다.
-	_spr("map_all_floor", Vector2(0, B.TOP / S), 240, 510)
+	if _meadow == null:
+		_meadow = Meadow.bake(_tex("map_all_floor"))
+	f.draw_texture_rect(_meadow, Rect2(0, B.TOP, B.WORLD_W, 510 * S), false)
 	for cv in B.HIGH:
 		_spr("map_all_high", _tile_origin(cv), 30, 30)
 	for cv in B.NARROW:
@@ -1231,11 +1258,12 @@ func refresh_hud() -> void:
 	var k := (round_no - 1) % 13 + 1
 	var boss := ("숙적 " + "".join(B.BOSS[round_no])) if B.BOSS.has(round_no) else ""
 	var face := Poker.face(14 if k == 1 else k)
-	round_lbl.text = "%d단계   R%d · %s" % [stage_of(round_no), round_no, face]
+	round_lbl.add_theme_font_size_override("font_size", 25 if boss.is_empty() else 19)
+	round_lbl.text = "%d단계  R%d · %s" % [stage_of(round_no), round_no, face]
 	if not boss.is_empty():
 		round_lbl.text += "\n" + boss
 	round_lbl.add_theme_color_override("font_color", UI.TEXT if boss.is_empty() else Color("ffe08a"))
-	chip_lbl.text = "칩 %d" % chips
+	chip_lbl.text = "%d" % chips
 	wall_lbl.text = "%d / %d" % [maxi(0, ceili(wall)), int(B.WALL_HP)]
 	var ratio := clampf(wall / B.WALL_HP, 0.0, 1.0)
 	wall_meter.size.x = ceilf(WALL_BAR_W * ratio / S) * S
@@ -1247,9 +1275,13 @@ func refresh_hud() -> void:
 			if u:
 				cnt[u.role] += 1
 	for s in B.ROLES:
-		up_btns[s].text = "%s Lv%d · %d기\n%d칩" % [s, lv[s], cnt[s], up_cost(s)]
-		up_btns[s].modulate.a = 0.45 if chips < up_cost(s) else 1.0
-
+		var cost := up_cost(s)
+		var info: Array = upgrade_info[s]
+		info[0].text = "%s  Lv%d" % [s, lv[s]]
+		info[1].text = "%d기" % cnt[s]
+		info[2].text = "%d칩" % cost
+		info[2].add_theme_color_override("font_color", FieldGuide.GOLD if chips >= cost else Color("f59a8a"))
+		up_btns[s].disabled = chips < cost
 
 func render() -> void:
 	refresh_hud()
@@ -1263,7 +1295,10 @@ func render() -> void:
 	cw_title.text = "%d 라운드" % round_no
 	card_btn.disabled = not prep or summoned
 	pulse = prep and not summoned and not card_open
-	card_btn.text = "웨이브 중" if not prep else "소환 완료" if summoned else "카드 창 열림" if card_open else "카드 창 열기 (%s)" % B.RANKS[r]
+	card_btn.text = "소환 완료" if summoned else "맵 보기" if card_open else "카드 열기 · %s" % B.RANKS[r]
+	if not prep:
+		card_btn.text = "족보·확률"
+		card_btn.disabled = false
 	for i in B.HAND_SIZE:
 		var c: Dictionary = hand[i]
 		var st: String = card_st[i]
@@ -1276,22 +1311,25 @@ func render() -> void:
 		bot.modulate.a = 1.0 if open else 0.0
 		top.add_theme_color_override("font_disabled_color", Color("8fb3f0") if st == "swapped" else Color("7fe0c9"))
 		var labels: Array = card_lbls[i]
-		labels[0].text = Poker.face(c.v)
-		labels[0].add_theme_color_override("font_color", FieldGuide.SUIT_INK[c.s])
-		labels[1].texture = UI.icon3("ui_all_suits_7x7", B.SUIT_I[c.s], 7)
+		labels[0].texture = table.mark(Poker.face(c.v))
+		labels[1].texture = table.mark(c.s)
+		for glyph in [labels[0], labels[1]]:
+			glyph.modulate = FieldGuide.SUIT_INK[c.s]
 		labels[2].text = Poker.role_of(c.v)
 		var scoring: bool = i in ev[1]
-		labels[3].add_theme_stylebox_override("panel", UI.box(
-			FieldGuide.PAPER if scoring else FieldGuide.SILVER, 9,
-			UI.GOLD if scoring else Color("6b7385"), 6 if scoring else 2))
+		labels[3].add_theme_stylebox_override("panel", table.frame(
+			Table.PAPER if scoring else Color("dcd8c9"),
+			Table.GOLD if scoring else Color("94877a"), Vector2.ZERO, true))
 	all_btn.text = "남은 %d장 교체" % card_st.count("open") if card_st.has("open") else "교체 완료"
 	all_btn.disabled = not prep or summoned or not card_st.has("open")
 	sum_btn.disabled = not prep or summoned
 	go_btn.disabled = not prep
 	for n in tray.get_children():
 		n.queue_free()
-	if pending.is_empty():
-		tray.add_child(UI.label("대기 유닛 없음", 18, UI.SUB))
+	tray_scroll.visible = not pending.is_empty()
+	if tray_scroll.visible:
+		tray.add_child(UI.label("대기", 24))
+	sel_lbl.visible = pending.is_empty()
 	for i in pending.size():
 		var u: Dictionary = pending[i]
 		var b := UI.button("", func(): sel_p = i; sel_p_pick = true; sel_u = NONE; render(), Color.TRANSPARENT, Color.WHITE,
@@ -1308,10 +1346,7 @@ func render() -> void:
 	else:
 		_fill_act(su, true)
 	if prep and not summoned:
-		sel_lbl.text = "카드를 뽑아 유닛을 소환하세요"
-	elif sel_p >= 0 and sel_p < pending.size():
-		var pu: Dictionary = pending[sel_p]
-		sel_lbl.text = "대기 %s %s · %s → 빈 칸이나 유닛을 누르세요" % [pu.suit, pu.role, B.RANKS[pu.rank]]
+		sel_lbl.text = "교체 가능  ·  %d장" % card_st.count("open") if card_st.has("open") else "교체 완료  ·  소환하기를 누르세요"
 	elif not prep:
 		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
 	else:
@@ -1361,12 +1396,22 @@ func _fill_act(u, placed: bool) -> void:
 
 func _sync_top_buttons() -> void:
 	speed_btn.text = "%d배속" % speed
-	UI.skin(speed_btn, "go" if speed > 1 else "normal", Color("efe6cf"), Vector2(6, 4))
+	UI.paint(speed_btn, FieldGuide.FELT if speed > 1 else FieldGuide.INK, Color("7fe0c9") if speed > 1 else FieldGuide.PAPER, 8, FieldGuide.LINE)
+	table.button(speed_btn, Color("205741") if speed > 1 else Table.WOOD)
 	pause_btn.text = "▶" if paused else "⏸"
-	UI.skin(pause_btn, "danger" if paused else "normal", Color("efe6cf"), Vector2(6, 4))
+	UI.paint(pause_btn, Color("7e1f12") if paused else FieldGuide.INK, FieldGuide.PAPER, 8, FieldGuide.LINE)
+	table.button(pause_btn, Color("972f1d") if paused else Table.WOOD)
 
 
 # ================= 버튼 =================
+
+func _toggle_cards() -> void:
+	if phase == "wave":
+		help.open_for(Poker.eval_hand(hand)[0])
+	elif phase == "prep" and not summoned:
+		card_open = not card_open
+		render()
+
 
 func _toggle_pause() -> void:
 	paused = not paused
@@ -1429,14 +1474,16 @@ func _panel9(kind: String, pad := Vector2(18, 14)) -> PanelContainer:
 func _card_face() -> Control:
 	var face := Panel.new()
 	face.custom_minimum_size = Vector2(120, 180)
-	var num := UI.label("", 52)
-	num.size = Vector2(120, 72)
-	var suit := _icon("ui_all_suits_7x7", 0, 7)
-	suit.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	suit.stretch_mode = TextureRect.STRETCH_SCALE
-	suit.texture_filter = TEXTURE_FILTER_NEAREST
-	suit.position = Vector2(39, 74)
-	suit.size = Vector2(42, 42)
+	var num := TextureRect.new()
+	var suit := TextureRect.new()
+	for glyph in [num, suit]:
+		glyph.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		glyph.texture_filter = TEXTURE_FILTER_NEAREST
+		glyph.mouse_filter = MOUSE_FILTER_IGNORE
+	num.position.y = 15
+	num.size = Vector2(120, 42)
+	suit.position.y = 57
+	suit.size = Vector2(120, 72)
 	var role := UI.label("", 25, FieldGuide.INK)
 	role.position = Vector2(0, 123)
 	role.size = Vector2(120, 47)
@@ -1472,7 +1519,7 @@ func _hbox(gap: int, h := 0.0) -> HBoxContainer:
 
 func _build_wall_bar() -> void:
 	var strip := ColorRect.new()
-	strip.color = Color("0e1014")
+	strip.color = Color("1d161b")
 	_place(strip, Vector2(0, TOP_BAR_H), Vector2(720, 45))
 	_place(_icon("ui_all_hud", 1, 12), Vector2(12, 76), Vector2(36, 36))
 	_place(_left("칩벽", 24, Color("efe6cf")), Vector2(54, 72), Vector2(60, 45))
@@ -1492,7 +1539,8 @@ func _build_wall_bar() -> void:
 
 
 func _build_draw_window() -> void:
-	card_win = _panel(FieldGuide.BASE, 14, Color("a07444"), 3, Vector2(20, 18))
+	card_win = PanelContainer.new()
+	card_win.add_theme_stylebox_override("panel", table.frame(Color("292027"), Table.BRASS, Vector2(20, 18)))
 	_place(card_win, Vector2(12, 218), Vector2(696, 0))
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
@@ -1511,7 +1559,8 @@ func _build_draw_window() -> void:
 	header.add_child(map_button)
 	body.add_child(header)
 
-	var info := _panel(Color("12261f"), 8, FieldGuide.FELT, 2, Vector2(16, 12))
+	var info := PanelContainer.new()
+	info.add_theme_stylebox_override("panel", table.frame(Color("15352c"), Color("49745b"), Vector2(20, 14)))
 	var summary := VBoxContainer.new()
 	summary.add_theme_constant_override("separation", 5)
 	var row := _hbox(8)
@@ -1552,6 +1601,7 @@ func _build_draw_window() -> void:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		actions.add_child(button)
 	body.add_child(actions)
+	table.dress(card_win)
 
 
 func _build_ui() -> void:
@@ -1560,31 +1610,29 @@ func _build_ui() -> void:
 	_place(bg, Vector2.ZERO, Vector2(720, 1280))
 	# ---- 상단 HUD ----
 	var hud_bg := ColorRect.new()
-	hud_bg.color = Color("1c1f28")
+	hud_bg.color = Color("38241f")
 	_place(hud_bg, Vector2.ZERO, Vector2(720, HUD_H))
 	var trim := ColorRect.new()
 	trim.color = Color("8a6510")
 	_place(trim, Vector2(0, HUD_H - S), Vector2(720, S))
 	var hud := _hbox(6)
 	_place(hud, Vector2(10, 0), Vector2(700, TOP_BAR_H))
-	round_lbl = _left("", 19)
-	chip_lbl = _left("", 19, UI.GOLD)
+	round_lbl = _left("", 25)
+	chip_lbl = _left("", 28, FieldGuide.GOLD)
 	round_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 	hud.add_child(round_lbl)
 	hud.add_child(_icon("ui_all_hud", 0, 12))
-	chip_lbl.custom_minimum_size.x = 84
+	chip_lbl.custom_minimum_size.x = 98
 	hud.add_child(chip_lbl)
 	_build_wall_bar()
-	# 족보는 아이콘만, 일시정지(▶/⏸ 두 상태)·설정·배속은 글자 (ui_all_hud 3 족보)
-	for spec in [["", 2, func(): help.open_for(Poker.eval_hand(hand)[0]), 56], ["⏸", -1, _toggle_pause, 56],
-			["설정", -1, _open_menu, 92], ["", -1, _toggle_speed, 92]]:
-		var b := UI.button(spec[0], spec[2], UI.BTN, UI.TEXT, Vector2(spec[3], 46), 20)
-		UI.skin(b, "normal", Color("efe6cf"), Vector2(6, 4))
-		if spec[1] >= 0:
-			b.icon = UI.icon3("ui_all_hud", spec[1], 12)
-			b.expand_icon = false
+	for spec in [["족보", func(): help.open_for(Poker.eval_hand(hand)[0]), 80],
+			["⏸", _toggle_pause, 66], ["설정", _open_menu, 80], ["", _toggle_speed, 94]]:
+		var b := UI.button(spec[0], spec[1], FieldGuide.INK, FieldGuide.PAPER, Vector2(spec[2], 60), 24, 8, FieldGuide.LINE)
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
 		hud.add_child(b)
+	hud.get_child(5).add_theme_font_override("font", Table.PIXEL)
+	table.dress(hud)
+	chip_lbl.add_theme_font_override("font", Table.PIXEL)
 	pause_btn = hud.get_child(4)
 	speed_btn = hud.get_child(6)
 
@@ -1598,48 +1646,61 @@ func _build_ui() -> void:
 
 	# ---- 아래 패널 ----
 	var tray_bg := ColorRect.new()
-	tray_bg.color = Color("1c1f28")
+	tray_bg.color = Color("302022")
 	_place(tray_bg, Vector2(0, PANEL_Y), Vector2(720, PANEL_H))
 	var panel := VBoxContainer.new()
-	panel.add_theme_constant_override("separation", 3)
-	_place(panel, Vector2(14, PANEL_Y), Vector2(692, PANEL_H))
-	# 줌 +/− 는 전장 밖(패널 첫 줄 오른쪽)에 둔다 — 전장 칸을 가리지 않게
-	var zrow := _hbox(6)
-	sel_lbl = _left("", 19, Color("ccccdd"))
+	panel.add_theme_constant_override("separation", 6)
+	_place(panel, Vector2(12, PANEL_Y + 3), Vector2(696, 204))
+	var zrow := _hbox(8, 52)
+	sel_lbl = _left("", 23, FieldGuide.SILVER)
 	sel_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
-	sel_lbl.size_flags_vertical = SIZE_SHRINK_CENTER
 	zrow.add_child(sel_lbl)
-	for spec in [["−", -1], ["+", 1]]:
-		var zb := UI.button(spec[0], func(): _zoom_step(VIEW / 2, spec[1]), UI.BTN, UI.TEXT, Vector2(52, 38), 20)
-		UI.skin(zb, "normal", Color("efe6cf"), Vector2(6, 4))
-		zb.size_flags_vertical = SIZE_SHRINK_CENTER
-		zrow.add_child(zb)
-	panel.add_child(zrow)
-	var tray_scroll := ScrollContainer.new()
-	tray_scroll.custom_minimum_size.y = 48
+	tray_scroll = ScrollContainer.new()
+	tray_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	tray_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	tray_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tray = _hbox(8, 48)
 	tray_scroll.add_child(tray)
-	panel.add_child(tray_scroll)
-	var ups := _hbox(8, 54)
+	zrow.add_child(tray_scroll)
+	for spec in [["−", -1], ["+", 1]]:
+		zrow.add_child(UI.button(spec[0], func(): _zoom_step(VIEW / 2, spec[1]),
+			FieldGuide.INK, FieldGuide.PAPER, Vector2(68, 52), 24, 8, FieldGuide.LINE))
+	panel.add_child(zrow)
+	var ups := _hbox(9, 74)
 	for s in B.ROLES:
-		var b := UI.button("", upgrade.bind(s), B.ROLE_COL[s], UI.ink(B.ROLE_COL[s]), Vector2(0, 54), 18)
-		UI.skin(b, "normal", Color("efe6cf"), Vector2(8, 4))  # 글자는 상아, 병과 구분은 아이콘이 맡음 (결정 49)
-		b.icon = UI.icon3("ui_all_role12", B.ROLES.find(s), 12)
-		b.expand_icon = false
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		var b := UI.button("", upgrade.bind(s), FieldGuide.INK, FieldGuide.PAPER, Vector2(226, 74), 24, 8, FieldGuide.LINE)
+		var icon := _icon("ui_all_role12", B.ROLES.find(s), 12)
+		icon.position = Vector2(12, 19)
+		b.add_child(icon)
+		# 아이콘과 독립된 중앙축에 병과와 비용 두 줄을 맞춘다.
+		var title := UI.label("", 22, FieldGuide.PAPER)
+		b.add_child(title)
+		title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		title.offset_right = 0
+		title.offset_top = 10
+		var details := _hbox(14)
+		details.alignment = BoxContainer.ALIGNMENT_CENTER
+		details.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(details)
+		details.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		details.offset_right = 0
+		details.offset_top = 34
+		var amount := UI.label("", 21, FieldGuide.SILVER)
+		var price := UI.label("", 21, FieldGuide.GOLD)
+		details.add_child(amount)
+		details.add_child(price)
+		upgrade_info[s] = [title, amount, price]
 		up_btns[s] = b
 		ups.add_child(b)
 	panel.add_child(ups)
-	var btns := _hbox(10, 54)
-	card_btn = UI.button("", func(): card_open = true; render(), UI.RED, Color.WHITE, Vector2(0, 54), 23)
-	go_btn = UI.button("", start_wave, UI.GREEN, Color("110022"), Vector2(0, 54), 23)
-	UI.skin(card_btn, "danger")
-	UI.skin(go_btn, "go")
+	var btns := _hbox(12, 66)
+	card_btn = UI.button("", _toggle_cards, FieldGuide.INK, FieldGuide.PAPER, Vector2(0, 66), 28, 9, FieldGuide.LINE)
+	go_btn = UI.button("", start_wave, Color("1c6b45"), FieldGuide.PAPER, Vector2(0, 66), 29, 9, Color("7fe0c9"))
 	for b in [card_btn, go_btn]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		btns.add_child(b)
 	panel.add_child(btns)
+	table.dress(panel)
 
 	_build_draw_window()
 

@@ -26,7 +26,11 @@ const NOTES := [
 	"같은 문양으로 10부터 A까지 모아요.",
 ]
 const ROW_H := 90
-const WIDTH := 672
+const WIDTH := 648
+const Table := preload("res://scripts/pixel_table.gd")
+const PLUM := Color("292027")
+const SEAM := Color("513a32")
+var table := Table.new()
 var tabs: Array[Button] = []
 var pages: Array[Control] = []
 var rows: Array[Button] = []
@@ -39,21 +43,21 @@ func _ready() -> void:
 	hide()
 	color = Color("0e10147a")
 	mouse_filter = MOUSE_FILTER_STOP
-	var frame := _panel(self, 20, 162, 680, 1090, BASE)
-	frame.add_theme_stylebox_override("panel", UI.box(BASE, 12, Color("a07444"), 4))
-	_panel(frame, 4, 4, WIDTH, 100, NIGHT)
+	var frame := _panel(self, 18, 148, 684, 1110, PLUM)
+	frame.add_theme_stylebox_override("panel", table.frame(PLUM, Table.BRASS))
 	var book := TextureRect.new()
 	book.texture = UI.icon3("ui_all_hud", 2, 12)
-	_put(frame, book, 32, 36, 36, 36)
-	_label(frame, "전장 안내", 84, 4, 450, 100, 37, PAPER)
-	_put(frame, UI.button("×", hide, NIGHT, SILVER, Vector2.ZERO, 48, 0), 580, 6, 92, 94)
+	_put(frame, book, 36, 42, 36, 36)
+	_label(frame, "전장 안내", 90, 19, 448, 96, 37, Table.PAPER)
+	var close := UI.button("×", hide, NIGHT, PAPER, Vector2.ZERO, 36, 0)
+	table.button(close, Table.WOOD)
+	_put(frame, close, 582, 21, 78, 78)
 	for i in TABS.size():
-		var tab := UI.button(TABS[i], _switch.bind(i), INK, MUTED, Vector2.ZERO, 30, 0)
-		_put(frame, tab, 4 + i * 168, 104, 168, 86)
-		_panel(tab, 0, 81, 168, 5, Color.WHITE)
+		var tab := UI.button(TABS[i], _switch.bind(i), INK, PAPER, Vector2.ZERO, 28, 0)
+		_put(frame, tab, 18 + i * 164, 111, 156, 76)
 		tabs.append(tab)
 		var page := Control.new()
-		_put(frame, page, 4, 190, WIDTH, 896)
+		_put(frame, page, 18, 196, WIDTH, 896)
 		pages.append(page)
 	_build_ranks(pages[0])
 	_build_roles(_list(pages[1]))
@@ -71,37 +75,38 @@ func open_for(rank: int) -> void:
 	_switch(0)
 	_select(rank)
 	var index := B.RANKS.size() - 1 - rank
-	ranks.set_deferred("scroll_vertical", 0 if index < 5 else (index - 1) * ROW_H)
+	ranks.set_deferred("scroll_vertical", clampi(index - 2, 0, 5) * ROW_H)
 
 
 func _switch(index: int) -> void:
 	for i in tabs.size():
 		var active := i == index
 		pages[i].visible = active
-		UI.paint(tabs[i], FELT if active else INK, GOLD if active else MUTED, 0)
-		tabs[i].get_child(0).modulate = UI.GOLD if active else LINE
+		UI.paint(tabs[i], FELT if active else INK, GOLD if active else Table.PAPER, 0)
+		table.button(tabs[i], Color("205741") if active else Table.WOOD, Table.GOLD if active else Table.BRASS)
 
 
 func _build_ranks(page: Control) -> void:
 	detail = _panel(page, 0, 0, WIDTH, 362, Color("12261f"))
-	var caption := _panel(page, 0, 362, WIDTH, 64, NIGHT)
-	_label(caption, "강한 순서 · 패 선택", 28, 0, 285, 64, 25, MUTED)
-	_label(caption, "추정 확률", 317, 0, 155, 64, 25, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_label(caption, "기본 공격력", 478, 0, 160, 64, 25, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	var list := _list(page, 426)
+	detail.add_theme_stylebox_override("panel", table.frame(Color("15352c"), Color("49745b")))
+	var caption := _panel(page, 0, 366, WIDTH, 64, Color("1d161b"))
+	_label(caption, "강한 순서 · 패 선택", 20, 3, 285, 64, 24, Table.PAPER)
+	_label(caption, "추정 확률", 300, 3, 145, 64, 24, Table.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(caption, "기본 공격력", 451, 3, 160, 64, 24, Table.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	var list := _list(page, 430)
 	ranks = list.get_parent() as ScrollContainer
 	for r in range(B.RANKS.size() - 1, -1, -1):
 		var row := UI.button("", _select.bind(r), BASE, PAPER, Vector2(0, ROW_H), 30, 0)
 		list.add_child(row)
 		rows.push_front(row)
-		_panel(row, 0, ROW_H - 2, 656, 2, LINE)
+		_panel(row, 0, ROW_H - 2, 628, 2, SEAM)
 		_panel(row, 0, 0, 7, ROW_H, UI.GOLD).hide()
-		_label(row, "%02d" % (B.RANKS.size() - r), 26, 0, 54, ROW_H, 25, MUTED)
+		_label(row, "%02d" % (B.RANKS.size() - r), 20, 0, 54, ROW_H, 24, Table.BRASS)
 		var caption_text: String = B.RANKS[r].replace("로열 ", "로열\n")
-		var name_label := _label(row, caption_text, 84, 0, 245, ROW_H, 28, PAPER)
+		var name_label := _label(row, caption_text, 76, 3, 232, ROW_H, 26, PAPER)
 		name_label.add_theme_constant_override("line_spacing", 0)
-		_label(row, B.ODDS[r], 332, 0, 140, ROW_H, 26, SILVER, HORIZONTAL_ALIGNMENT_RIGHT)
-		_label(row, str(B.POWER[r]), 520, 0, 118, ROW_H, 33, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(row, B.ODDS[r], 313, 3, 132, ROW_H, 25, SILVER, HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(row, str(B.POWER[r]), 493, 3, 118, ROW_H, 30, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	_article(list, "소환과 확률", "한 패로 유닛 한 기를 소환해요. 빈도는 카드를 잘 교체했을 때의 추정치예요.")
 
 
@@ -112,27 +117,36 @@ func _select(rank: int) -> void:
 	for r in rows.size():
 		var active := r == rank
 		var row := rows[r]
-		UI.paint(row, FELT if active else BASE, PAPER, 0)
+		UI.paint(row, FELT if active else PLUM, PAPER, 0)
 		row.get_child(1).visible = active
 		for i in [3, 4, 5]:
 			row.get_child(i).add_theme_color_override("font_color", GOLD if active else PAPER)
 	for child in detail.get_children():
 		child.free()
-	_label(detail, B.RANKS[rank], 28, 12, 616, 54, 36, PAPER)
-	_label(detail, NOTES[rank], 28, 66, 616, 48, 27, SILVER)
+	_label(detail, B.RANKS[rank], 30, 14, 588, 64, 35, GOLD)
+	_label(detail, NOTES[rank], 30, 74, 588, 48, 25, PAPER)
 	var cards: PackedStringArray = B.EXAMPLES[rank].split(" ", false)
 	for i in cards.size():
 		var suit := cards[i].right(1)
-		var card := _panel(detail, 28 + i * 126, 132, 112, 142, PAPER, 9)
-		_label(card, cards[i].left(-1), 0, 8, 112, 66, 52, SUIT_INK[suit], HORIZONTAL_ALIGNMENT_CENTER)
-		_label(card, suit, 0, 72, 112, 60, 46, SUIT_INK[suit], HORIZONTAL_ALIGNMENT_CENTER)
-		if i >= [1, 2, 4, 3, 5, 5, 5, 4, 5, 5][rank]:
-			card.modulate.a = 0.45
-	_label(detail, "공격", 28, 286, 64, 68, 25, SILVER)
-	_label(detail, str(B.POWER[rank]), 94, 286, 105, 68, 30, GOLD)
-	_label(detail, "판매", 210, 286, 64, 68, 25, SILVER)
-	_label(detail, str(B.SELL[rank]), 276, 286, 85, 68, 30, PAPER)
-	_label(detail, "약 " + B.ODDS_TEXT[rank], 360, 286, 284, 68, 27, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+		var used: bool = i < [1, 2, 4, 3, 5, 5, 5, 4, 5, 5][rank]
+		var card := _panel(detail, 30 + i * 120, 132, 108, 144, PAPER)
+		card.add_theme_stylebox_override("panel", table.frame(
+			Table.PAPER if used else Color("dcd8c9"), Table.GOLD if used else Color("94877a"), Vector2.ZERO, true))
+		for symbol in [cards[i].left(-1), suit]:
+			var glyph := TextureRect.new()
+			glyph.mouse_filter = MOUSE_FILTER_IGNORE
+			glyph.texture_filter = TEXTURE_FILTER_NEAREST
+			glyph.texture = table.mark(symbol)
+			glyph.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			glyph.modulate = SUIT_INK[suit]
+			_put(card, glyph, 0, 60 if symbol == suit else 15, 108, 72 if symbol == suit else 42)
+		if not used:
+			card.modulate.a = 0.55
+	_label(detail, "공격", 30, 286, 58, 62, 24, SILVER)
+	_label(detail, str(B.POWER[rank]), 92, 286, 90, 62, 30, GOLD)
+	_label(detail, "판매", 184, 286, 58, 62, 24, SILVER)
+	_label(detail, str(B.SELL[rank]), 246, 286, 100, 62, 27, Table.PAPER)
+	_label(detail, "약 " + B.ODDS_TEXT[rank], 346, 286, 272, 62, 25, Table.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _build_roles(list: VBoxContainer) -> void:
@@ -172,7 +186,7 @@ func _list(page: Control, top := 0) -> VBoxContainer:
 
 func _article(list: VBoxContainer, title: String, body: String, face := "") -> void:
 	var section := PanelContainer.new()
-	var style := UI.box(BASE, 0, LINE)
+	var style := UI.box(PLUM, 0, SEAM)
 	style.border_width_bottom = 2
 	style.set_content_margin_all(19)
 	style.content_margin_left = 28
