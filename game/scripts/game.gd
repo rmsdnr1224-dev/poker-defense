@@ -526,7 +526,7 @@ func _spawn(q: Dictionary) -> void:
 		"boss": q.boss, "suit": q.suit, "hit": 0.0, "shard": 0.0, "arm": enemy_armor(round_no, q.boss),
 		"style": q.get("style", 0),
 		"spd": B.BOSS_SPD if q.boss else B.ENEMY_SPD + randf() * B.ENEMY_SPD_RAND,
-		"atk": (B.BOSS_ATK if q.boss else B.ENEMY_ATK) + round_no * B.ATK_PER_ROUND})
+		"atk": B.BOSS_ATK if q.boss else B.ENEMY_ATK})
 
 
 func sell_selected() -> void:

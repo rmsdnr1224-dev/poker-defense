@@ -16,6 +16,7 @@ func _initialize() -> void:
 	fails += _vol_migrate(sd)
 	fails += _smoke()
 	fails += _company_sequence()
+	fails += _wall_survival()
 	if backup.is_empty():
 		sd.clear_run()
 	else:
@@ -44,6 +45,10 @@ func _company_sequence() -> int:
 		var index := 0
 		for entry in g.spawn_q:
 			g._spawn(entry)
+			var expected: float = Balance.WALL_HP / (10.0 if entry.boss else 60.0 * 120.0)
+			if not is_equal_approx(float(g.enemies.back().atk), expected):
+				print("FAIL 벽 피해량: R%d boss=%s" % [wave, entry.boss])
+				fails += 1
 			draws += 1
 			if entry.boss:
 				continue
@@ -60,6 +65,35 @@ func _company_sequence() -> int:
 	if actual != randi():
 		print("FAIL 적 등장 난수 소비량 변경")
 		fails += 1
+	g.free()
+	return fails
+
+
+## 실제 고정 스텝으로 벽에 붙은 적의 누적 피해를 검사한다 (유닛 없음).
+func _wall_survival() -> int:
+	var g = load("res://scenes/game.tscn").instantiate()
+	g.autosave = false
+	root.add_child(g)
+	var fails := 0
+	for scenario in [[60, false, 120.0], [1, true, 10.0], [2, true, 5.0], [4, true, 2.5]]:
+		g.new_game()
+		g.autosave = false
+		g.round_no = 52 if scenario[1] else 20
+		g.phase = "wave"
+		g.spawn_q.clear()
+		for i in int(scenario[0]):
+			g._spawn({"boss": scenario[1], "suit": Balance.SUITS[0]})
+			g.enemies.back().y = Balance.WALL_Y
+		var steps := 0
+		var target: float = float(scenario[2])
+		while g.phase == "wave" and steps <= int(target / g.FIXED_DT) + 1:
+			g._wave_step(g.FIXED_DT)
+			steps += 1
+		var seconds: float = steps * g.FIXED_DT
+		print("벽 생존 검사: %d, boss=%s, %.3f초" % [scenario[0], scenario[1], seconds])
+		if g.phase != "over" or absf(seconds - target) > g.FIXED_DT * 1.01:
+			fails += 1
+			print("FAIL 벽 생존 시간: 기대 %.3f초" % target)
 	g.free()
 	return fails
 

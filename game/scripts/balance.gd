@@ -98,9 +98,9 @@ const ENEMY_OFF := 20.0
 const ENEMY_SPD := 44.0  # 일반 적 이동속도 = 44 + 0~8 랜덤 (px/초)
 const ENEMY_SPD_RAND := 8.0
 const BOSS_SPD := 22.0
-const ENEMY_ATK := 2.0  # 벽 공격(초당) = 기본 + 라운드×ATK_PER_ROUND (결정 80: 잡몹 2~3, 숙적 약 10)
-const BOSS_ATK := 9.0
-const ATK_PER_ROUND := 0.02
+## 벽 공격(초당): 잡몹 60마리 동시 공격 120초, 숙적 1명 10초 (벽 100 기준).
+const ENEMY_ATK := WALL_HP / (60.0 * 120.0)
+const BOSS_ATK := WALL_HP / 10.0
 
 # ---------- 경제 / 업그레이드 ----------
 const KILL_CHIP := 1  # 일반 적 처치 = 1 + floor(라운드/8)
