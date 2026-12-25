@@ -4,7 +4,6 @@ extends Control
 var speed_btn: Button
 var setting_dim: Control
 var quit_dim: Control
-var tb_note: Label
 var credits_dim: Control
 var stats_dim: Control
 var stats_lbl: Label
@@ -111,13 +110,8 @@ func _ready() -> void:
 	speed_btn = UI.button("", _toggle_speed, UI.BTN, Color("efe6cf"), Vector2(150, 56))
 	m[1].add_child(UI.row("시작 배속", speed_btn))
 	UI.settings_rows(m[1])  # 언어 + 소리 (전장 설정 창과 같은 내용)
-	var tb := UI.button("안내 다시 보기", func():
-		SaveData.data.tutorial_done = false
-		SaveData.save()
-		tb_note.text = "다음 판에서 다시 보여드려요", UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
+	var tb := UI.button("연습판 다시 하기", Game.play_practice, UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	m[1].add_child(tb)
-	tb_note = _note("", 20)
-	m[1].add_child(tb_note)
 	var cr := UI.button("크레딧", func(): credits_dim.show(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)
 	m[1].add_child(cr)
 	var st := UI.button("기록 보기", func(): _open_stats(), UI.BTN, Color("efe6cf"), Vector2(0, 76), 26)

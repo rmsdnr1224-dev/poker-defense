@@ -114,7 +114,7 @@ var act_pic: PanelContainer  # 초상화 받침 (테두리색 = 등급색)
 var act_face: TextureRect  # 초상화 24×24 ×3
 var act_mark: TextureRect  # 초상화 위 등급 장식
 var act_txt: RichTextLabel
-var act_btns: VBoxContainer  # 판매·닫기 (배치된 유닛일 때만)
+var act_btns: HBoxContainer  # 판매·닫기 (배치된 유닛일 때만)
 var act_sell: Button
 const FieldGuide := preload("res://scripts/field_guide.gd")
 var help: FieldGuide
@@ -123,15 +123,28 @@ var over_lbl: Label
 var over_sub: Label
 var menu_dim: Control  # 설정 버튼 창 (다시 시작·시작 화면·설정·계속하기)
 var setting_dim: Control  # 그 안의 설정 창 (언어·소리)
-var tut_dim: Control  # 첫 실행 안내
-var tut_step := 0
-var tut_title: Label
-var tut_note: Label
-var tut_btn: Button
-const TUT := [["1. 카드 고르기", "카드 창에서 카드를 눌러 패를 만들어요.
-족보가 높을수록 강한 유닛이 나와요."], ["2. 소환·배치", "소환한 유닛은 대기 목록에 들어가요.
-유닛을 고르고 빈 칸을 눌러 배치하세요."], ["3. 시작", "준비가 끝나면 라운드 시작을 누르세요.
-몰려오는 적에게서 성벽을 지켜요!"]]
+var merge_dim: Control
+var merge_note: Label
+var act_merge: Button
+var practice_mode := false
+var practice_replay := false
+var practice_step := 0
+var practice_cell := NONE
+var practice_banner: PanelContainer
+var practice_note: Label
+const PRACTICE_TEXT := [
+	"1/5 카드 뽑기: 아래 교체 버튼을 눌러요.
+좋은 카드는 확정하고 나머지는 교체해요.",
+	"2/5 소환: 패를 완성하고 소환하기를 눌러요.
+높은 족보일수록 강한 유닛이 나와요.",
+	"3/5 배치: 대기 유닛을 빈 칸에 놓아요.
+병과에 맞는 자리를 골라요.",
+	"4/5 강화: 배치한 유닛의 병과를 강화해요.
+같은 병과의 유닛이 모두 강해져요.",
+	"5/5 조합: 같은 유닛 2기를 합쳐요.
+조합하기를 눌러요. 공격력 2배!",
+	"연습 완료! 실전 시작을 눌러 새 판을 시작해요."
+]
 
 
 # 칩 20더미 × 5개. 맨 위 칩은 12×8, 그 아래는 옆면 3픽셀씩 노출.
@@ -240,32 +253,47 @@ func _ready() -> void:
 	_clamp_cam()
 	var run: Dictionary = SaveData.data.run if Game.resume_run and SaveData.has_run() else {}
 	Game.resume_run = false
+	practice_mode = Game.practice_requested
+	practice_replay = Game.practice_replay
+	Game.practice_requested = false
+	Game.practice_replay = false
+	if practice_mode:
+		autosave = false
 	if run.is_empty() or not _resume(run):
 		new_game()
-	if not SaveData.data.tutorial_done:
-		_tut_show(0)
 
-
-func _tut_show(i: int) -> void:
-	tut_step = i
-	tut_title.text = TUT[i][0]
-	tut_note.text = TUT[i][1]
-	tut_btn.text = "시작" if i == TUT.size() - 1 else "다음"
-	tut_dim.show()
-
-
-func _tut_next() -> void:
-	if tut_step < TUT.size() - 1:
-		_tut_show(tut_step + 1)
+func _refresh_practice() -> void:
+	practice_banner.visible = practice_mode
+	if not practice_mode:
 		return
-	tut_dim.hide()
+	practice_note.text = "연습 완료! 연습 종료를 눌러 돌아가세요." if practice_step == 5 and practice_replay else PRACTICE_TEXT[practice_step]
+	for s in B.ROLES:
+		up_btns[s].disabled = practice_step != 3 or grid[practice_cell.y][practice_cell.x].role != s
+	go_btn.disabled = practice_step != 5
+	if practice_step == 0:
+		for button in top_btns:
+			button.disabled = true
+		sum_btn.disabled = true
+
+
+func _finish_practice() -> void:
+	if not practice_mode or practice_step != 5:
+		return
+	practice_mode = false
 	SaveData.data.tutorial_done = true
 	SaveData.save()
+	if practice_replay:
+		Game.goto_menu()
+		return
+	autosave = true
+	new_game()
 
 
 # ================= 판 진행 =================
 
 func new_game() -> void:
+	practice_step = 0
+	practice_cell = NONE
 	round_no = 1
 	chips = B.START_CHIPS
 	wall = B.WALL_HP
@@ -292,9 +320,14 @@ func new_game() -> void:
 func start_prep() -> void:
 	phase = "prep"
 	timer = B.PREP
-	deck = Poker.make_deck()
-	hand = deck.slice(0, B.HAND_SIZE)
-	deck = deck.slice(B.HAND_SIZE)
+	if practice_mode:
+		# 연습용 고정 카드: 교체 후에도 높은 족보가 우연히 완성되어 조합을 막지 않는다.
+		hand = [{"v":2,"s":"♠"},{"v":2,"s":"♥"},{"v":5,"s":"♦"},{"v":9,"s":"♣"},{"v":13,"s":"♠"}]
+		deck = [{"v":3,"s":"♥"},{"v":6,"s":"♦"},{"v":10,"s":"♣"},{"v":12,"s":"♠"},{"v":14,"s":"♥"}]
+	else:
+		deck = Poker.make_deck()
+		hand = deck.slice(0, B.HAND_SIZE)
+		deck = deck.slice(B.HAND_SIZE)
 	card_st = ["open", "open", "open", "open", "open"]
 	summoned = false
 	card_open = true
@@ -328,6 +361,8 @@ static func _card_of(d) -> Dictionary:
 
 static func _unit_of(d, with_cd: bool) -> Dictionary:
 	var u := {"suit": str(d.suit), "rank": int(d.rank), "role": str(d.role)}
+	if d.has("plus"):
+		u["plus"] = clampi(int(d.plus), 0, B.MERGE_MAX)
 	if with_cd:  # 배치된 유닛만 쿨타임·타격 표시 시간을 가진다
 		u["cd"] = 0.0
 		u["atk_t"] = 0.0
@@ -368,11 +403,13 @@ func _resume(run: Dictionary) -> bool:
 
 ## 카드마다 '교체' 또는 '확정' 중 하나만, 한 번 누르면 되돌릴 수 없음
 func card_act(i: int, swap: bool) -> void:
-	if phase != "prep" or summoned or card_st[i] != "open":
+	if phase != "prep" or summoned or card_st[i] != "open" or (practice_mode and practice_step == 0 and not swap):
 		return
 	if swap:
 		hand[i] = deck.pop_front()
 		card_st[i] = "swapped"
+		if practice_mode and practice_step == 0:
+			practice_step = 1
 		_pop(card_boxes[i])
 		Sfx.play("swap")
 	else:
@@ -390,16 +427,21 @@ func swap_all() -> void:
 			card_st[i] = "swapped"
 			_pop(card_boxes[i])
 	Sfx.play("swap")
+	if practice_mode and practice_step == 0:
+		practice_step = 1
 	render()
 
 
 func summon() -> void:
-	if phase != "prep" or summoned:
+	if phase != "prep" or summoned or (practice_mode and practice_step != 1):
 		return
 	var ev := Poker.eval_hand(hand)
 	summoned = true
 	card_st = card_st.map(func(s): return "kept" if s == "open" else s)
-	SaveData.stat_add("r%d" % ev[0])
+	if not practice_mode:
+		SaveData.stat_add("r%d" % ev[0])
+	else:
+		practice_step = 2
 	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	sel_p = 0
 	sel_p_pick = false
@@ -439,6 +481,9 @@ func _best_cell(role: String):
 
 
 func start_wave() -> void:
+	if practice_mode:
+		_finish_practice()
+		return
 	if phase != "prep":
 		return
 	SaveData.stat_add("prep_given", B.PREP)  # 정비 시간: 준 시간 / 쓴 시간 (일찍 시작하면 남은 만큼 안 씀)
@@ -478,7 +523,7 @@ func _placed(u: Dictionary, cell: Vector2i) -> Dictionary:
 	Sfx.play("place")
 	if u.rank >= B.EDGE_FROM:  # 높은 패를 놓은 칸은 받침 반짝임 (자동·수동 배치 모두 여기를 지난다)
 		spark[cell] = BASE_SPARK_SEC
-	return {"suit": u.suit, "rank": u.rank, "role": u.role, "cd": 0.0, "atk_t": 0.0}
+	return {"suit": u.suit, "rank": u.rank, "role": u.role, "plus": u.get("plus", 0), "cd": 0.0, "atk_t": 0.0}
 
 
 ## 이펙트 하나 추가 (kind = slash / arrow / ring / shard / burst)
@@ -530,7 +575,7 @@ func _spawn(q: Dictionary) -> void:
 
 
 func sell_selected() -> void:
-	if phase == "over" or sel_u == NONE:
+	if practice_mode or phase == "over" or sel_u == NONE:
 		return
 	var u = grid[sel_u.y][sel_u.x]
 	if u == null:
@@ -541,17 +586,90 @@ func sell_selected() -> void:
 	render()
 
 
+## 조합은 정비 시간에 배치된 유닛끼리만 한다. 선택한 유닛의 문양/자리/병과를 유지.
+func _merge_materials(c: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if phase != "prep" or c == NONE:
+		return result
+	var u = grid[c.y][c.x]
+	if u == null or u.get("plus", 0) >= B.MERGE_MAX:
+		return result
+	for y in B.ROWS:
+		for x in B.COLS:
+			var other = grid[y][x]
+			if Vector2i(x,y) != c and other != null and other.rank == u.rank and other.role == u.role:
+				if other.suit != u.suit or other.get("plus", 0) != u.get("plus", 0):
+					continue
+				result.append(Vector2i(x,y))
+				if result.size() == B.MERGE_COUNT - 1:
+					return result
+	return result
+
+
+func _request_merge() -> void:
+	var mats := _merge_materials(sel_u)
+	if mats.size() != B.MERGE_COUNT - 1:
+		return
+	var u = grid[sel_u.y][sel_u.x]
+	var level: int = u.get("plus", 0)
+	var before: float = B.POWER[u.rank] * B.MERGE_POWER[level]
+	var after: float = B.POWER[u.rank] * B.MERGE_POWER[level + 1]
+	merge_note.text = "%s %s %s +%d  2기 → +%d  1기
+재료: %d행 %d칸
+기본 공격력 합: %s → %s" % [
+		u.suit, B.RANKS[u.rank], u.role, level, level + 1,
+		mats[0].y + 1, mats[0].x + 1, str(before * B.MERGE_COUNT), str(after)]
+	merge_dim.show()
+
+
+func _confirm_merge() -> void:
+	merge_dim.hide()
+	var mats := _merge_materials(sel_u)
+	if mats.size() != B.MERGE_COUNT - 1 or (practice_mode and practice_step != 4):
+		return
+	var u = grid[sel_u.y][sel_u.x]
+	for c in mats:
+		grid[c.y][c.x] = null
+	u["plus"] = u.get("plus", 0) + 1
+	u.cd = 0.0
+	u.atk_t = 0.0
+	spark[sel_u] = BASE_SPARK_SEC
+	Sfx.play("big")
+	show_toast(B.RANKS[u.rank] + " +%d" % u.plus, u.rank)
+	if practice_mode:
+		practice_step = 5
+	else:
+		_autosave()
+	render()
+
+
 func up_cost(role: String) -> int:
 	return B.UP_COST + B.UP_COST_STEP * lv[role]
 
 
 func upgrade(role: String) -> void:
+	if practice_mode and (practice_step != 3 or grid[practice_cell.y][practice_cell.x].role != role):
+		return
 	var c := up_cost(role)
 	if chips < c:
 		return
 	chips -= c
-	SaveData.stat_add("ups")
+	if not practice_mode:
+		SaveData.stat_add("ups")
 	lv[role] += 1
+	if practice_mode:
+		# 본게임이 아닌 연습용 재료 한 기를 같은 행에 배치.
+		var u = grid[practice_cell.y][practice_cell.x]
+		var count := 0
+		for x in B.COLS:
+			if grid[practice_cell.y][x] == null:
+				var c2 := Vector2i(x, practice_cell.y)
+				grid[c2.y][c2.x] = _placed(u, c2)
+				count += 1
+				if count == B.MERGE_COUNT - 1:
+					break
+		sel_u = practice_cell
+		practice_step = 4
 	render()
 
 
@@ -559,7 +677,7 @@ func upgrade(role: String) -> void:
 ## — 사거리 원 그림·공격 판정·판매 바 숫자가 늘 같은 값을 쓰게 하려고
 func unit_stat(u: Dictionary, c := NONE) -> Dictionary:
 	var m: Dictionary = B.ROLE_MOD[u.role]
-	var dmg: float = B.POWER[u.rank] * m.dm
+	var dmg: float = B.POWER[u.rank] * m.dm * B.MERGE_POWER[u.get("plus", 0)]
 	var rng: float = m.rng + B.RNG_PER_RANK * u.rank
 	if c in B.HIGH:
 		rng += B.HIGH_RNG
@@ -590,6 +708,8 @@ func cell_at(w: Vector2):
 
 
 func on_field(w: Vector2) -> void:
+	if practice_mode and practice_step != 2:
+		return
 	var c = cell_at(w)
 	if c == null:
 		sel_p = -1
@@ -608,7 +728,7 @@ func on_field(w: Vector2) -> void:
 			Sfx.play("place")
 		elif sel_p_pick and sel_p >= 0 and sel_p < pending.size():  # 대기 줄에서 고른 유닛을 놓고, 원래 유닛은 대기열로
 			grid[c.y][c.x] = _placed(pending[sel_p], c)
-			pending[sel_p] = {"suit": cell.suit, "rank": cell.rank, "role": cell.role}
+			pending[sel_p] = _unit_of(cell, false)
 		else:  # 배치된 유닛을 누르면 그 유닛을 고른다 (다시 눌러 옮기기)
 			sel_u = c
 			sel_p = -1
@@ -620,6 +740,10 @@ func on_field(w: Vector2) -> void:
 		pending.remove_at(sel_p)
 		sel_p = 0 if pending else -1
 		sel_p_pick = false
+		if practice_mode:
+			practice_cell = c
+			practice_step = 3
+			sel_u = c
 		render()
 		return
 	if sel_u != NONE:  # 빈 칸으로 옮기기
@@ -693,7 +817,7 @@ static func row_y(r: int) -> float:
 
 func step(dt: float) -> void:
 	if phase == "prep":  # 정비 시간은 배속과 무관
-		if tut_dim.visible:  # 첫 실행 안내를 읽는 동안에는 정비 시간이 흐르지 않는다
+		if practice_mode or merge_dim.visible:  # 연습판과 조합 확인 중에는 정비 시간이 흐르지 않는다
 			return
 		timer -= dt
 		if timer <= 0:
@@ -844,9 +968,9 @@ func _process(delta: float) -> void:
 			spark.erase(c)
 	if phase == "prep":
 		var sec := ceili(timer)
-		timer_lbl.text = "%d초" % sec
+		timer_lbl.text = "연습" if practice_mode else "%d초" % sec
 		timer_lbl.add_theme_color_override("font_color", Color("f59a8a") if sec <= 5 else FieldGuide.GOLD)
-		go_btn.text = "시작  ·  %d초" % sec
+		go_btn.text = (("연습 종료" if practice_replay else "실전 시작") if practice_step == 5 else "연습 중") if practice_mode else "시작  ·  %d초" % sec
 	elif phase == "wave":
 		go_btn.text = "웨이브 중"
 		if _hud_signature() != _hud_key:  # 칩·칩벽이 그대로면 글자·색을 매 프레임 다시 쓰지 않는다
@@ -1122,7 +1246,13 @@ func _draw_field() -> void:
 			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
 			# 등급 장식 덧그림 (같은 피벗에 그대로 겹침, 노페어는 투명 — 결정 61)
 			_spr("rankmark_all_%s" % B.TAG[u.rank].to_lower(), o + Vector2(3, 3), 24, 24)
+			var level: int = u.get("plus", 0)
 			var edge := _edge_col(u.rank)
+			if level == B.MERGE_MAX:
+				edge = Table.GOLD
+				f.draw_rect(_cell_rect(x, y).grow(-S * 2), Color("cb9049"), false, S)
+			if level > 0:
+				_text(_cell_rect(x, y).position + Vector2(20, 16), "+%d" % level, 19, Table.GOLD, 4)
 			if edge.a > 0:  # 등급 테두리 — 논리 1px (셰이더 실루엣 테두리는 백로그 15번)
 				f.draw_rect(_cell_rect(x, y).grow(-S), edge, false, S)
 			if sel_u == Vector2i(x, y):
@@ -1336,7 +1466,10 @@ func render() -> void:
 			Vector2(16, 16) * S, 14)
 		b.icon = UI.tex3("ui_%s_%s%s_mini" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)])
 		b.expand_icon = false
-		var sb := _flat(B.RANK_COL[u.rank], 0, Color.WHITE if i == sel_p else Color.TRANSPARENT, 3, 0)
+		var rim := Color.WHITE if i == sel_p else Color.TRANSPARENT
+		if u.get("plus", 0) == B.MERGE_MAX:
+			rim = Table.GOLD
+		var sb := _flat(B.RANK_COL[u.rank], 0, rim, 3, 0)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(k, sb)
 		tray.add_child(b)
@@ -1350,7 +1483,8 @@ func render() -> void:
 	elif not prep:
 		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
 	else:
-		sel_lbl.text = "유닛을 누르면 이동·판매 / 준비되면 시작"
+		sel_lbl.text = "유닛 선택: 이동·판매·조합"
+	_refresh_practice()
 
 
 ## 색 상자(StyleBoxFlat)를 모양별로 한 번만 만들어 나눠 쓴다 — render() 가 누를 때마다 20개 넘게 새로 만들던 것
@@ -1377,7 +1511,8 @@ func _fill_act(u, placed: bool) -> void:
 	# 초상화: idle 시트(24×24 2프레임)의 첫 프레임만 ×3 = 72×72
 	act_face.texture = UI.icon3("unit_%s_%s%s_idle" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank)], 0, 24)
 	act_mark.texture = UI.tex3("rankmark_all_%s" % B.TAG[u.rank].to_lower())
-	var pb := UI.box(rc.darkened(0.6), 0, rc, 3)  # 등급색 테두리로 등급이 보이게
+	var level: int = u.get("plus", 0)
+	var pb := UI.box(rc.darkened(0.6), 0, Table.GOLD if level == B.MERGE_MAX else rc, 3)  # 등급색 테두리로 등급이 보이게
 	pb.set_content_margin_all(4)
 	act_pic.add_theme_stylebox_override("panel", pb)
 	var l2 := "공격 %d · 간격 %.2f초" % [roundi(st.dmg * mult(u, "")), st.iv]
@@ -1386,12 +1521,18 @@ func _fill_act(u, placed: bool) -> void:
 	act_txt.text = "\n".join([
 		"[b][color=#%s]%s %s[/color][/b]의 [b][color=#%s]%s[/color][/b] · [color=#%s]%s[/color]" % [
 			B.SUIT_COL[u.suit].to_html(false), u.suit, B.KING[u.suit],
-			B.ROLE_COL[u.role].to_html(false), u.role, rc.to_html(false), B.RANKS[u.rank]],
+			B.ROLE_COL[u.role].to_html(false), u.role, rc.to_html(false), B.RANKS[u.rank] + (" +%d" % level if level else "")],
 		l2,
 		"사거리 %.1f칸 · %s 적에게 ×%.1f배 · 판매 +%d칩" % [
 			st.rng / B.CELL, u.suit, B.RIVAL_X, B.SELL[u.rank]]])
 	act_sell.text = "판매 +%d칩" % B.SELL[u.rank]
 	act_btns.visible = placed
+	act_sell.disabled = practice_mode
+	act_btns.get_child(2).disabled = practice_mode
+	act_merge.visible = placed
+	var count := _merge_materials(sel_u).size() if placed else 0
+	act_merge.disabled = not placed or count != B.MERGE_COUNT - 1 or (practice_mode and practice_step != 4)
+	act_merge.text = "조합 %d/%d" % [count + 1, B.MERGE_COUNT] if level < B.MERGE_MAX else "최대 +3"
 
 
 func _sync_top_buttons() -> void:
@@ -1706,7 +1847,7 @@ func _build_ui() -> void:
 
 	# ---- 선택한 유닛 묶음 (초상화 + 스텟 + 판매) ----
 	act_bar = _panel9("sell", Vector2(14, 6))
-	_place(act_bar, Vector2(12, PANEL_Y - 100), Vector2(696, 98))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
+	_place(act_bar, Vector2(12, PANEL_Y - 160), Vector2(696, 158))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
 	var ab := _hbox(10)
 	act_pic = PanelContainer.new()  # 받침 스타일박스는 등급색이라 _fill_act 에서 매번 덮어쓴다
 	act_pic.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -1730,18 +1871,26 @@ func _build_ui() -> void:
 	act_txt.size_flags_horizontal = SIZE_EXPAND_FILL
 	act_txt.size_flags_vertical = SIZE_SHRINK_CENTER
 	act_txt.mouse_filter = MOUSE_FILTER_IGNORE
-	act_btns = VBoxContainer.new()
-	act_btns.add_theme_constant_override("separation", 4)
+	act_btns = HBoxContainer.new()
+	act_btns.add_theme_constant_override("separation", 8)
 	act_btns.size_flags_vertical = SIZE_SHRINK_CENTER
-	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(136, 40), 19)
-	var close := UI.button("닫기", func(): sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(136, 40), 19)
+	act_sell = UI.button("", sell_selected, UI.GOLD, Color("222222"), Vector2(216, 54), 22)
+	var close := UI.button("닫기", func():
+		if not practice_mode:
+			sel_u = NONE; render(), Color("3a4258"), Color.WHITE, Vector2(216, 54), 22)
+	act_merge = UI.button("", _request_merge, UI.BTN, Color.WHITE, Vector2(216, 54), 22)
+	UI.skin(act_merge, "go", Color("efe6cf"), Vector2(8, 2))
 	UI.skin(act_sell, "danger", Color("efe6cf"), Vector2(8, 2))
 	UI.skin(close, "normal", Color("efe6cf"), Vector2(8, 2))
+	act_btns.add_child(act_merge)
 	act_btns.add_child(act_sell)
 	act_btns.add_child(close)
-	for n in [act_pic, act_txt, act_btns]:
+	for n in [act_pic, act_txt]:
 		ab.add_child(n)
-	act_bar.add_child(ab)
+	var act_col := VBoxContainer.new()
+	act_col.add_child(ab)
+	act_col.add_child(act_btns)
+	act_bar.add_child(act_col)
 
 	# ---- 전장 안내 ----
 	help = FieldGuide.new()
@@ -1786,12 +1935,24 @@ func _build_ui() -> void:
 	UI.skin(gc)
 	m[1].add_child(gc)
 
-	# ---- 첫 실행 안내 (dim 이 터치를 막는다) ----
-	m = UI.modal(self, "")
-	tut_dim = m[0]
-	tut_title = m[1].get_child(0)
-	tut_note = _left("", 22, UI.TEXT)
-	m[1].add_child(tut_note)
-	tut_btn = UI.button("다음", _tut_next, UI.BTN, Color.WHITE, Vector2(0, 76), 26)
-	UI.skin(tut_btn, "go")
-	m[1].add_child(tut_btn)
+	# ---- 연습판: 카드 창과 전장 위에 행동 안내를 고정, 실제 UI를 직접 조작한다.
+	practice_banner = _panel(Color("15352c"), 4, Table.BRASS, 2, Vector2(8, 4))
+	_place(practice_banner, Vector2(12, 124), Vector2(696, 88))
+	practice_banner.mouse_filter = MOUSE_FILTER_IGNORE
+	practice_note = UI.label("", 24, FieldGuide.PAPER)
+	practice_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	practice_banner.add_child(practice_note)
+	practice_banner.hide()
+
+	# ---- 조합 확인 ----
+	m = UI.modal(self, "유닛 조합")
+	merge_dim = m[0]
+	merge_note = UI.label("", 23, UI.TEXT)
+	merge_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	m[1].add_child(merge_note)
+	var merge_yes := UI.button("조합하기", _confirm_merge, UI.BTN, Color.WHITE, Vector2(0, 72), 26)
+	var merge_no := UI.button("취소", func(): merge_dim.hide(), UI.BTN, Color.WHITE, Vector2(0, 64), 26)
+	UI.skin(merge_yes, "go")
+	UI.skin(merge_no)
+	m[1].add_child(merge_yes)
+	m[1].add_child(merge_no)

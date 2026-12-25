@@ -20,6 +20,7 @@ const GOAL := "클리어 2~3% / 39통과 25~30% / (스트레이트 이상 0장) 
 func _initialize() -> void:
 	var games := 100  # 기본 100판 (판당 약 11초). 더 보려면 --games 300
 	var sd := 20261124
+	var merge := false  # --merge: 공격 효율이 좋아질 때만 조합 시도
 	var smart := false  # --bot smart: 자리가 꽉 찼을 때 약한 유닛을 팔고 새 유닛을 넣는다
 	var argv := OS.get_cmdline_user_args()
 	for i in argv.size():
@@ -29,6 +30,8 @@ func _initialize() -> void:
 			sd = int(argv[i + 1])
 		elif argv[i] == "--bot" and i + 1 < argv.size():
 			smart = argv[i + 1] == "smart"
+		elif argv[i] == "--merge":
+			merge = true
 	await process_frame  # 오토로드·씬 _ready 가 돈 뒤
 	seed(sd)  # 재현 가능: 같은 시드 = 같은 결과
 	print("밸런스 회귀 테스트: %d판, 시드 %d" % [games, sd])
@@ -40,7 +43,9 @@ func _initialize() -> void:
 	g.autosave = false  # 봇 300판 × 라운드마다 저장 파일을 쓰지 않게 (이어하기 저장도 건드리지 않음)
 	var runs := []
 	for n in games:
-		runs.append(_play(g, smart))
+		runs.append(_play(g, smart, merge))
+		if merge:
+			print("RUN_JSON ", JSON.stringify(runs.back()))
 		# 판마다 프레임을 한 번 흘려 queue_free 로 지우라고 한 노드(대기 줄 버튼 등)를 실제로 지운다.
 		# 프레임을 안 흘리면 쌓이기만 해서 판이 갈수록 느려지고 300판에서는 메모리가 터졌다.
 		# paused 로 감싸 시뮬레이션·난수는 건드리지 않는다 (같은 시드 = 같은 결과 유지)
@@ -56,17 +61,20 @@ func _initialize() -> void:
 
 
 ## 한 판. 반환: {"round", "win", "big"} (big = 소환한 스트레이트 이상 유닛 수)
-func _play(g, smart := false) -> Dictionary:
+func _play(g, smart := false, merge := false) -> Dictionary:
 	g.new_game()
 	g.speed = 2  # new_game 이 저장값으로 되돌리므로 여기서. 같은 FIXED_DT 를 두 번 도는 것이라
 	# 결과는 1배속과 같고 시뮬만 빨라짐 (결정 22)
 	var big := 0
+	var merges := 0
 	var waste := 0  # 자리가 없어 자동 판매된 소환 유닛 수
 	var waste_big := 0  # 그 중 스트레이트 이상
 	for frame in FRAME_CAP:
 		if g.phase == "over":
 			break
 		if g.phase == "prep":
+			if merge:
+				merges += _merge_if_useful(g)
 			_sell_weak(g)
 			_upgrade(g)
 			_cards(g)
@@ -82,7 +90,43 @@ func _play(g, smart := false) -> Dictionary:
 			g.start_wave()
 		g.step(g.FIXED_DT)
 	return {"round": g.round_no, "win": g.phase == "over" and g.wall > 0, "big": big,
-		"waste": waste, "waste_big": waste_big}
+		"waste": waste, "waste_big": waste_big, "merges": merges}
+
+
+## 단순 봇 조합 전략: 현재 일반 적 방어력에서 한 타격 총 피해가 증가할 때만 실행.
+## 실제 플레이어의 사거리·배치·숙적 상성 판단을 모델링하지 않는다.
+func _merge_if_useful(g) -> int:
+	var total := 0
+	var enemy := {"arm": g.enemy_armor(g.round_no, false)}
+	for _try in B.ROWS * B.COLS:
+		var found := false
+		for y in B.ROWS:
+			for x in B.COLS:
+				var c := Vector2i(x, y)
+				var mats: Array[Vector2i] = g._merge_materials(c)
+				if mats.size() != B.MERGE_COUNT - 1:
+					continue
+				var u = g.grid[y][x]
+				var upgraded: Dictionary = u.duplicate()
+				upgraded["plus"] = u.get("plus", 0) + 1
+				var old: float = g.armored(g.unit_stat(u,c).dmg * g.mult(u,""),enemy)
+				for m in mats:
+					var material = g.grid[m.y][m.x]
+					old += g.armored(g.unit_stat(material,m).dmg * g.mult(material,""),enemy)
+				var after: float = g.armored(g.unit_stat(upgraded,c).dmg * g.mult(upgraded,""),enemy)
+				if after <= old:
+					continue
+				g.sel_u = c
+				g._confirm_merge()
+				total += 1
+				found = true
+				break
+			if found:
+				break
+		if not found:
+			break
+	g.sel_u = g.NONE
+	return total
 
 
 # ---------- 봇 ----------
