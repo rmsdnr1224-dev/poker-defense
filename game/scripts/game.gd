@@ -61,6 +61,8 @@ var wave_t := 0.0
 var acc := 0.0
 var pulse := false
 var clock := 0.0
+const MERGE_FX := [20, 0.1]  # 2초 반복. 전투 배속과 무관한 전장 연출
+var merge_clock := 0.0
 var autosave := true  # 봇 테스트(tools/balance_test.gd)는 파일 쓰기를 끈다
 var _tex_cache := {}
 var _wall_edge: Texture2D
@@ -939,6 +941,7 @@ func _process(delta: float) -> void:
 	var dt := minf(0.05, delta)
 	clock += dt
 	if not paused:  # 일시정지: 시간만 멈추고 배치·업그레이드·카드 조작은 가능
+		merge_clock = fmod(merge_clock + dt, MERGE_FX[0] * MERGE_FX[1])
 		for i in range(falling_chips.size() - 1, -1, -1):
 			var drop := falling_chips[i]
 			drop.z += dt
@@ -1242,11 +1245,14 @@ func _draw_field() -> void:
 			var o := Vector2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
 			# 최대 강화 효과는 유닛 뒤에 그려 문양과 등급 장식을 가리지 않는다.
 			var maxed: bool = u.get("plus", 0) == B.MERGE_MAX
+			var merge_frame := 0
 			if maxed:
-				_spr("fx_all_merge_aura", o + Vector2(1, -4), 28, 35)
+				# 인접한 칸의 빛이 동시에 깜빡이지 않도록 시작 프레임을 분산한다.
+				merge_frame = (_anim(merge_clock, MERGE_FX) + x * 7 + y * 11) % int(MERGE_FX[0])
+				_spr("fx_all_merge_aura", o + Vector2(1, -4), 28, 35, merge_frame)
 			_spr("fx_all_rank_base", o + Vector2(1, 21), 28, 8, u.rank)
 			if maxed:
-				_spr("fx_all_merge_ring", o + Vector2(-2, 21), 34, 9)
+				_spr("fx_all_merge_ring", o + Vector2(-2, 21), 34, 9, merge_frame)
 			var sheet := _unit_sheet(u)
 			var name := "unit_%s_%s%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank), sheet[0]]
 			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
