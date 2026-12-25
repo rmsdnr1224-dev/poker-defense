@@ -13,6 +13,7 @@ const WALL_BAR_W := 432.0
 const VIEW := Vector2(720, 951)
 const FIELD_Y := HUD_H
 const PANEL_Y := FIELD_Y + VIEW.y  # 1071
+const ACT_H := 158.0  # 선택한 유닛 바 높이 (조합·판매·닫기 줄 포함)
 const PANEL_H := 210.0  # 논리 70 (맨 아래 1px 잘림)
 const FIXED_DT := 1.0 / 60.0  # 배속은 이 간격을 여러 번 도는 것 → 배속이 달라도 결과가 같다
 const S := 3.0  # 월드 px ÷ 논리 px. 에셋은 1배 원본이고 정수 배율(×3)로만 키운다 (결정 12)
@@ -990,7 +991,8 @@ func _off() -> Vector2:
 
 func _clamp_cam() -> void:
 	cam.x = 0.0 if B.WORLD_W * cam_s <= VIEW.x else clampf(cam.x, 0, B.WORLD_W - VIEW.x / cam_s)
-	cam.y = 0.0 if B.WORLD_H * cam_s <= VIEW.y else clampf(cam.y, 0, B.WORLD_H - VIEW.y / cam_s)
+	var bar: float = PANEL_Y - act_bar.position.y if act_bar and act_bar.visible else 0.0  # 선택 바에 가린 만큼 더 내려갈 수 있게
+	cam.y = clampf(cam.y, 0, maxf(0.0, B.WORLD_H - (VIEW.y - bar) / cam_s))
 
 
 func _to_world(sp: Vector2) -> Vector2:
@@ -1511,6 +1513,7 @@ func _flat(bg: Color, radius: int, border := Color.TRANSPARENT, bw := 0, margin 
 func _fill_act(u, placed: bool) -> void:
 	act_bar.visible = u != null
 	if u == null:
+		_clamp_cam()
 		return
 	var st := unit_stat(u, sel_u if placed else NONE)  # 놓인 유닛은 특수 칸 보너스까지 보여 준다
 	var rc: Color = B.RANK_COL[u.rank]
@@ -1533,6 +1536,8 @@ func _fill_act(u, placed: bool) -> void:
 			st.rng / B.CELL, u.suit, B.RIVAL_X, B.SELL[u.rank]]])
 	act_sell.text = "판매 +%d칩" % B.SELL[u.rank]
 	act_btns.visible = placed
+	act_bar.size.y = ACT_H if placed else ACT_H - 60.0  # 대기 유닛은 버튼이 없으니 낮게 (맨 아래 줄을 가리지 않게)
+	act_bar.position.y = PANEL_Y - 2 - act_bar.size.y
 	act_sell.disabled = practice_mode
 	act_btns.get_child(2).disabled = practice_mode
 	act_merge.visible = placed
@@ -1853,7 +1858,7 @@ func _build_ui() -> void:
 
 	# ---- 선택한 유닛 묶음 (초상화 + 스텟 + 판매) ----
 	act_bar = _panel9("sell", Vector2(14, 6))
-	_place(act_bar, Vector2(12, PANEL_Y - 160), Vector2(696, 158))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
+	_place(act_bar, Vector2(12, PANEL_Y - 2 - ACT_H), Vector2(696, ACT_H))  # 전장 맨 아래에 붙여 패널과 겹치지 않게
 	var ab := _hbox(10)
 	act_pic = PanelContainer.new()  # 받침 스타일박스는 등급색이라 _fill_act 에서 매번 덮어쓴다
 	act_pic.size_flags_vertical = SIZE_SHRINK_CENTER

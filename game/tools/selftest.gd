@@ -447,6 +447,8 @@ func _save_resume(sd: Node, gm: Node) -> int:
 	g.lv["마법"] = 2
 	g.grid[3][2] = {"suit": "♥", "rank": 5, "plus": 3, "role": "마법", "cd": 0.0, "atk_t": 0.0}
 	g._autosave()
+	g.lv["마법"] = 9  # 저장한 뒤의 변화는 저장값에 섞이지 않아야 한다
+	g.grid[3][2].plus = 0
 	if not sd.has_run():
 		fails += 1
 		print("FAIL 정비 시간 자동 저장이 안 됨")

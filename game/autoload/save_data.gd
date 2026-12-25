@@ -64,7 +64,7 @@ func has_run() -> bool:
 
 
 func save_run(run: Dictionary) -> void:
-	data.run = run
+	data.run = run.duplicate(true)  # 판이 계속되며 바뀌는 배열을 그대로 물고 있으면 저장 뒤의 배치·판매·업그레이드가 섞인다
 	save()
 
 
