@@ -635,7 +635,7 @@ func _confirm_merge() -> void:
 	u.atk_t = 0.0
 	spark[sel_u] = BASE_SPARK_SEC
 	Sfx.play("big")
-	show_toast(B.RANKS[u.rank] + " +%d" % u.plus, u.rank)
+	show_toast(B.RANKS[u.rank] + " 조합 완료", u.rank)
 	if practice_mode:
 		practice_step = 5
 	else:
@@ -1240,19 +1240,19 @@ func _draw_field() -> void:
 				continue
 			# 칸 30 안에 유닛 24 (사방 3 여유), 발밑 피벗 (12, 22) → 받침 28×8 을 같은 점에 (1-3 표)
 			var o := Vector2(col_x(x, y) - B.CELL / 2, row_y(y) - B.CELL / 2) / S
+			# 최대 강화 효과는 유닛 뒤에 그려 문양과 등급 장식을 가리지 않는다.
+			var maxed: bool = u.get("plus", 0) == B.MERGE_MAX
+			if maxed:
+				_spr("fx_all_merge_aura", o + Vector2(1, -4), 28, 35)
 			_spr("fx_all_rank_base", o + Vector2(1, 21), 28, 8, u.rank)
+			if maxed:
+				_spr("fx_all_merge_ring", o + Vector2(-2, 21), 34, 9)
 			var sheet := _unit_sheet(u)
 			var name := "unit_%s_%s%s_%s" % [B.SUIT_EN[u.suit], B.ROLE_EN[u.role], _tier(u.rank), sheet[0]]
 			_spr(name, o + Vector2(3, 3), 24, 24, sheet[1])
 			# 등급 장식 덧그림 (같은 피벗에 그대로 겹침, 노페어는 투명 — 결정 61)
 			_spr("rankmark_all_%s" % B.TAG[u.rank].to_lower(), o + Vector2(3, 3), 24, 24)
-			var level: int = u.get("plus", 0)
 			var edge := _edge_col(u.rank)
-			if level == B.MERGE_MAX:
-				edge = Table.GOLD
-				f.draw_rect(_cell_rect(x, y).grow(-S * 2), Color("cb9049"), false, S)
-			if level > 0:
-				_text(_cell_rect(x, y).position + Vector2(20, 16), "+%d" % level, 19, Table.GOLD, 4)
 			if edge.a > 0:  # 등급 테두리 — 논리 1px (셰이더 실루엣 테두리는 백로그 15번)
 				f.draw_rect(_cell_rect(x, y).grow(-S), edge, false, S)
 			if sel_u == Vector2i(x, y):
