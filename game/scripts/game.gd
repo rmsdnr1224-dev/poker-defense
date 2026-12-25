@@ -132,21 +132,9 @@ var practice_mode := false
 var practice_replay := false
 var practice_step := 0
 var practice_cell := NONE
-var practice_banner: PanelContainer
-var practice_note: Label
-const PRACTICE_TEXT := [
-	"1/5 카드 뽑기: 아래 교체 버튼을 눌러요.
-좋은 카드는 확정하고 나머지는 교체해요.",
-	"2/5 소환: 패를 완성하고 소환하기를 눌러요.
-높은 족보일수록 강한 유닛이 나와요.",
-	"3/5 배치: 대기 유닛을 빈 칸에 놓아요.
-병과에 맞는 자리를 골라요.",
-	"4/5 강화: 배치한 유닛의 병과를 강화해요.
-같은 병과의 유닛이 모두 강해져요.",
-	"5/5 조합: 같은 유닛 2기를 합쳐요.
-조합하기를 눌러요. 공격력 2배!",
-	"연습 완료! 실전 시작을 눌러 새 판을 시작해요."
-]
+var practice_hint: Control
+var merge_yes: Button
+const PRACTICE_STEPS := ["1/5  카드 교체", "2/5  소환", "3/5  배치", "4/5  강화", "5/5  조합", "연습 완료"]
 
 
 # 칩 20더미 × 5개. 맨 위 칩은 12×8, 그 아래는 옆면 3픽셀씩 노출.
@@ -265,10 +253,9 @@ func _ready() -> void:
 		new_game()
 
 func _refresh_practice() -> void:
-	practice_banner.visible = practice_mode
+	practice_hint.visible = practice_mode
 	if not practice_mode:
 		return
-	practice_note.text = "연습 완료! 연습 종료를 눌러 돌아가세요." if practice_step == 5 and practice_replay else PRACTICE_TEXT[practice_step]
 	for s in B.ROLES:
 		up_btns[s].disabled = practice_step != 3 or grid[practice_cell.y][practice_cell.x].role != s
 	go_btn.disabled = practice_step != 5
@@ -276,6 +263,102 @@ func _refresh_practice() -> void:
 		for button in top_btns:
 			button.disabled = true
 		sum_btn.disabled = true
+
+
+# 드래그와 확대 후에도 화면 안에 보이는 길 옆 빈칸을 우선 추천한다.
+func _practice_tile() -> Rect2:
+	var zone := Rect2(8, 286, 704, 604)
+	var origin := field.position + (_off() - cam * cam_s).round()
+	var result := Rect2()
+	var best := INF
+	for row in B.ROWS:
+		var left := side_l(row)
+		for col in B.COLS:
+			if grid[row][col] != null:
+				continue
+			var tile := _cell_rect(col, row)
+			var rect := Rect2(origin + tile.position * cam_s, tile.size * cam_s)
+			if not zone.encloses(rect):
+				continue
+			var score := rect.get_center().distance_to(zone.get_center())
+			if col != left - 1 and col != left:
+				score += 800.0
+			if score < best:
+				best = score
+				result = rect
+	return result
+
+
+func _practice_target() -> Control:
+	if practice_step < 2 and not card_open:
+		return card_btn
+	match practice_step:
+		0: return bot_btns[2]
+		1: return sum_btn
+		3: return up_btns[grid[practice_cell.y][practice_cell.x].role]
+		4: return merge_yes if merge_dim.visible else act_merge
+		5: return go_btn
+	return null
+
+
+func _practice_action() -> String:
+	if practice_step < 2 and not card_open:
+		return "카드 열기를 누르세요"
+	match practice_step:
+		0: return "5 아래의 교체를 누르세요"
+		1: return "소환하기를 누르세요"
+		2: return "금색 칸에 유닛을 놓으세요"
+		3: return "%s 버튼을 눌러 강화하세요" % grid[practice_cell.y][practice_cell.x].role
+		4: return "조합하기를 누르세요" if merge_dim.visible else "조합 버튼을 누르세요"
+		_: return "연습 종료를 누르세요" if practice_replay else "실전 시작을 누르세요"
+
+
+func _draw_practice_hint() -> void:
+	if not practice_mode or help.visible or menu_dim.visible or setting_dim.visible or over.visible:
+		return
+	var target := _practice_target()
+	var r := _practice_tile() if practice_step == 2 else target.get_global_rect()
+	if not r.has_area():
+		return
+	var layer := practice_hint
+	var pulse_t := (1.0 + sin(clock * TAU)) * 0.5
+	var gold := Table.GOLD.lerp(Color("fff0a4"), pulse_t)
+	# 강조 영역만 밝게 남긴다. 조합 확인창은 소모할 유닛을 읽을 수 있게 유지한다.
+	var focus := r
+	if practice_step == 0 and card_open:
+		focus = r.merge(card_boxes[2].get_global_rect())
+	var cut := focus.grow(3).intersection(Rect2(Vector2.ZERO, layer.size))
+	if not merge_dim.visible:
+		var shade := Color(0.03, 0.02, 0.06, 0.42)
+		layer.draw_rect(Rect2(0, 0, layer.size.x, cut.position.y), shade)
+		layer.draw_rect(Rect2(0, cut.end.y, layer.size.x, layer.size.y - cut.end.y), shade)
+		layer.draw_rect(Rect2(0, cut.position.y, cut.position.x, cut.size.y), shade)
+		layer.draw_rect(Rect2(cut.end.x, cut.position.y, layer.size.x - cut.end.x, cut.size.y), shade)
+	# 단계 표식과 지시문을 분리해 한 줄로 보여 준다.
+	layer.draw_rect(Rect2(12, 123, 696, 88), Table.DARK)
+	layer.draw_rect(Rect2(15, 126, 690, 82), Table.GOLD, false, 4)
+	layer.draw_rect(Rect2(24, 135, 192, 64), Table.GOLD)
+	layer.draw_string(font, Vector2(24, 177), PRACTICE_STEPS[practice_step], HORIZONTAL_ALIGNMENT_CENTER, 192, 27, Table.DARK)
+	layer.draw_string(font, Vector2(218, 179), _practice_action(), HORIZONTAL_ALIGNMENT_CENTER, 478, 34, Color.WHITE)
+	layer.draw_rect(r.grow(3), Table.DARK, false, 9)
+	layer.draw_rect(r.grow(3), gold, false, 5)
+	# 첫 카드는 숫자와 병과를 가리지 않도록 아래에서 가리킨다.
+	var gap := 13 + roundf(9 * pulse_t)
+	var tip := Vector2(r.get_center().x, r.position.y - gap)
+	var angle := 0.0
+	if practice_step == 0 and card_open:
+		tip.y = r.end.y + gap
+		angle = PI
+	elif merge_dim.visible:
+		tip = Vector2(r.position.x - gap, r.get_center().y)
+		angle = -PI / 2
+	layer.draw_set_transform(tip.round(), angle)
+	for pad in [3, 0]:
+		var ink := Table.DARK if pad else gold
+		layer.draw_rect(Rect2(Vector2(-7, -41), Vector2(14,23)).grow(pad), ink)
+		for i in 5:
+			var half := (5 - i) * 4
+			layer.draw_rect(Rect2(Vector2(-half, -23 + i * 5), Vector2(half * 2, 5)).grow(pad), ink)
 
 
 func _finish_practice() -> void:
@@ -979,6 +1062,8 @@ func _process(delta: float) -> void:
 		if _hud_signature() != _hud_key:  # 칩·칩벽이 그대로면 글자·색을 매 프레임 다시 쓰지 않는다
 			refresh_hud()
 	card_btn.modulate = Color.WHITE.lerp(Color(1.6, 1.3, 1.3), (sin(clock * TAU) + 1) / 2) if pulse else Color.WHITE
+	if practice_mode:
+		practice_hint.queue_redraw()
 	field.queue_redraw()
 
 
@@ -1941,24 +2026,22 @@ func _build_ui() -> void:
 	UI.skin(gc)
 	m[1].add_child(gc)
 
-	# ---- 연습판: 카드 창과 전장 위에 행동 안내를 고정, 실제 UI를 직접 조작한다.
-	practice_banner = _panel(Color("15352c"), 4, Table.BRASS, 2, Vector2(8, 4))
-	_place(practice_banner, Vector2(12, 124), Vector2(696, 88))
-	practice_banner.mouse_filter = MOUSE_FILTER_IGNORE
-	practice_note = UI.label("", 24, FieldGuide.PAPER)
-	practice_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	practice_banner.add_child(practice_note)
-	practice_banner.hide()
-
 	# ---- 조합 확인 ----
 	m = UI.modal(self, "유닛 조합")
 	merge_dim = m[0]
 	merge_note = UI.label("", 23, UI.TEXT)
 	merge_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m[1].add_child(merge_note)
-	var merge_yes := UI.button("조합하기", _confirm_merge, UI.BTN, Color.WHITE, Vector2(0, 72), 26)
+	merge_yes = UI.button("조합하기", _confirm_merge, UI.BTN, Color.WHITE, Vector2(0, 72), 26)
 	var merge_no := UI.button("취소", func(): merge_dim.hide(), UI.BTN, Color.WHITE, Vector2(0, 64), 26)
 	UI.skin(merge_yes, "go")
 	UI.skin(merge_no)
 	m[1].add_child(merge_yes)
 	m[1].add_child(merge_no)
+
+	# 화면 위에 그리되 입력은 원래 버튼과 전장이 받는다.
+	practice_hint = Control.new()
+	_place(practice_hint, Vector2.ZERO, Vector2(720, 1280))
+	practice_hint.mouse_filter = MOUSE_FILTER_IGNORE
+	practice_hint.draw.connect(_draw_practice_hint)
+	practice_hint.hide()
