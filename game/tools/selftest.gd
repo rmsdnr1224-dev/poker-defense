@@ -19,6 +19,7 @@ func _initialize() -> void:
 	fails += _wall_survival()
 	fails += _wall_stacks()
 	fails += _lane_spread()
+	fails += _practice_and_merge(sd, root.get_node("Game"))
 	if backup.is_empty():
 		sd.clear_run()
 	else:
@@ -224,6 +225,95 @@ func _lane_spread() -> int:
 	return fails
 
 
+## 실제 연습판 UI의 플레이 흐름과 기존 저장/기록의 격리, 조합 조건을 검사.
+func _practice_and_merge(sd: Node, game: Node) -> int:
+	var backup: Dictionary = sd.data.duplicate(true)
+	sd.data.tutorial_done = false
+	var old_run: Dictionary = sd.data.run.duplicate(true)
+	var old_stats: Dictionary = sd.data.stats.duplicate(true)
+	game.practice_requested = true
+	game.practice_replay = false
+	var g = load("res://scenes/game.tscn").instantiate()
+	root.add_child(g)
+	var fails := 0
+	if not g.practice_mode or g.practice_step != 0 or g.autosave:
+		fails += 1
+	g.step(10.0)
+	if g.timer != Balance.PREP or sd.data.run != old_run:
+		fails += 1
+	g.summon()  # 교체 전에는 소환 불가
+	if g.summoned:
+		fails += 1
+	g.card_act(4, true)
+	g.summon()
+	if g.practice_step != 2 or g.pending.size() != 1:
+		fails += 1
+	var c := Vector2i(0, 3)
+	var at: Vector2 = g._cell_rect(c.x, c.y).get_center()
+	g.on_field(at)
+	if g.practice_step != 3 or g.grid[c.y][c.x] == null:
+		fails += 1
+	else:
+		var u = g.grid[c.y][c.x]
+		var rank: int = u.rank
+		var role: String = u.role
+		var suit: String = u.suit
+		g.upgrade(role)
+		if g.practice_step != 4 or g.lv[role] != 1 or g._merge_materials(c).size() != 1:
+			fails += 1
+		g._request_merge()
+		if not g.merge_dim.visible:
+			fails += 1
+		g._confirm_merge()
+		if g.practice_step != 5 or g.grid[c.y][c.x].rank != rank or u.get("plus", 0) != 1 or g.grid[c.y][c.x].suit != suit or g.grid[c.y][c.x].role != role:
+			fails += 1
+		if g.grid[c.y].filter(func(v): return v != null).size() != 1:
+			fails += 1
+	if sd.data.run != old_run or sd.data.stats != old_stats or sd.data.tutorial_done:
+		fails += 1
+	g.start_wave()
+	if g.practice_mode or not sd.data.tutorial_done or g.round_no != 1 or g.chips != Balance.START_CHIPS or g.grid.any(func(row): return row.any(func(u): return u != null)):
+		fails += 1
+	if sd.data.stats != old_stats:
+		fails += 1
+	g.autosave = false
+	g.sel_u = Vector2i(0, 0)
+	var unit := {"suit":"♠","rank":1,"role":"근접","cd":0.0,"atk_t":0.0}
+	g.grid[0][0] = unit
+	for change in [{"suit":"♥"}, {"role":"마법"}, {"rank":2}, {"plus":1}]:
+		g.grid[0][1] = unit.merged(change, true)
+		if not g._merge_materials(g.sel_u).is_empty():
+			fails += 1
+	g.grid[0][1] = unit.duplicate()
+	g.phase = "wave"
+	g._confirm_merge()
+	if g.grid[0][1] == null:
+		fails += 1
+	g.phase = "prep"
+	for rank in Balance.RANKS.size():
+		unit.rank = rank
+		unit.erase("plus")
+		var base: float = g.unit_stat(unit).dmg
+		for level in range(1, 4):
+			g.grid[0][1] = unit.duplicate()
+			g._confirm_merge()
+			if unit.get("plus", 0) != level or unit.rank != rank or g.grid[0][1] != null:
+				fails += 1
+			if not is_equal_approx(g.unit_stat(unit).dmg, base * [1.0, 2.0, 2.5, 3.0][level]):
+				fails += 1
+			if g._unit_of(JSON.parse_string(JSON.stringify(unit)), true).get("plus", 0) != level:
+				fails += 1
+		g.grid[0][1] = unit.duplicate()
+		g._confirm_merge()
+		if unit.get("plus", 0) != 3 or g.grid[0][1] == null:
+			fails += 1
+	g.free()
+	sd.data = backup
+	sd.save()
+	print("연습판·조합 검사: ", "OK" if fails == 0 else "FAIL %d" % fails)
+	return fails
+
+
 func _hands() -> int:
 	var cases = JSON.parse_string(FileAccess.get_file_as_string("res://tools/hand_fixture.json"))
 	var fails := 0
@@ -355,7 +445,7 @@ func _save_resume(sd: Node, gm: Node) -> int:
 	g._damage_stacks(378.0)
 	var saved_heights: PackedInt32Array = g.stack_heights.duplicate()
 	g.lv["마법"] = 2
-	g.grid[3][2] = {"suit": "♥", "rank": 5, "role": "마법", "cd": 0.0, "atk_t": 0.0}
+	g.grid[3][2] = {"suit": "♥", "rank": 5, "plus": 3, "role": "마법", "cd": 0.0, "atk_t": 0.0}
 	g._autosave()
 	if not sd.has_run():
 		fails += 1
@@ -370,7 +460,7 @@ func _save_resume(sd: Node, gm: Node) -> int:
 		print("FAIL 칩벽 높이 복원")
 	var u = g2.grid[3][2]
 	var ok: bool = g2.round_no == 7 and g2.chips == 321 and absf(g2.wall - 44.0) < 0.01 \
-		and g2.lv["마법"] == 2 and u != null and u.rank == 5 and u.suit == "♥" and u.role == "마법" \
+		and g2.lv["마법"] == 2 and u != null and u.rank == 5 and u.get("plus", 0) == 3 and u.suit == "♥" and u.role == "마법" \
 		and g2.hand.size() == Balance.HAND_SIZE and g2.phase == "prep"
 	if not ok:
 		fails += 1

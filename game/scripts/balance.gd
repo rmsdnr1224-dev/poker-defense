@@ -69,6 +69,9 @@ const PREP := 30.0  # 정비 시간(초). 배속과 무관하게 실제 시간�
 const START_CHIPS := 30
 const WALL_HP := 100.0
 const HAND_SIZE := 5
+const MERGE_COUNT := 2
+const MERGE_POWER := [1.0, 2.0, 2.5, 3.0]
+const MERGE_MAX := 3
 ## 13판마다 숙적: 1명 → 2명 동맹 → 3명 동맹 → 4명 최종전
 const BOSS := {13: ["♥"], 26: ["♠", "♦"], 39: ["♥", "♣", "♦"], 52: ["♠", "♥", "♣", "♦"]}
 ## 숙적 체력 = 일반 적 체력 × 배율. 결정 80: 잡몹 체력을 약 2배로 올리고 배율을 낮춰 '보스만 벽'이 되지 않게
