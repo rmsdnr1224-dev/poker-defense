@@ -1,0 +1,68 @@
+-- 게임의 조합 규칙을 옮겨 적은 것.
+-- 원본: codex/merge-plus-practice 브랜치 d84036e, game/scripts/game.gd 의
+-- _merge_materials 와 _confirm_merge, game/scripts/balance.gd 의 MERGE_* 상수.
+from Prim.Native.Nat use suc, zero, ℕ
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length, set
+from std.Bool use Bool, cond, false, not, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- 유닛. 문양·족보·병과는 번호로 적는다.
+pub record Piece : Type 0 where
+  pub suit : ℕ
+  pub rank : ℕ
+  pub role : ℕ
+  pub plus : ℕ
+
+-- 전장. 96칸(16행 6열)을 행 순서대로 늘어놓은 목록이고, 빈 칸은 none.
+abbrev pub Grid : Type 0
+Grid = List (Option Piece)
+
+-- 한 번에 합치는 수에서 1을 뺀 값(재료 수). 3기로 바꾸려면 2로 고친다.
+abbrev pub MATERIALS : ℕ
+MATERIALS = 1
+
+abbrev pub MERGE_MAX : ℕ
+MERGE_MAX = 3
+
+abbrev pub same : Piece → Piece → Bool
+same v u = eqb v.rank u.rank && (eqb v.role u.role && (eqb v.suit u.suit && eqb v.plus u.plus))
+
+-- i번 칸이 재료인가: 선택한 칸 c가 아니고, 네 가지가 모두 같은 유닛이 있다.
+abbrev pub hit : ℕ → ℕ → Piece → Option Piece → Bool
+hit i c u none = false
+hit i c u (some v) = not (eqb i c) && same v u
+
+-- _merge_materials 의 이중 for 문: 앞에서부터 need 개를 찾으면 멈춘다.
+abbrev pub pick : ℕ → ℕ → ℕ → Piece → Grid → List ℕ
+pick need i c u [] = []
+pick zero i c u (x ∷ g) = []
+pick (suc need) i c u (x ∷ g) =
+    cond (hit i c u x) (i ∷ pick need (suc i) c u g) (pick (suc need) (suc i) c u g)
+
+-- _confirm_merge 의 for c in mats: grid[c] = null
+abbrev pub erase : List ℕ → Grid → Grid
+erase [] g = g
+erase (i ∷ is) g = erase is (set g i none)
+
+abbrev pub up : Piece → Piece
+up u = record u { plus = suc u.plus }
+
+abbrev pub finish : ℕ → ℕ → Piece → List ℕ → Grid → Grid
+finish need c u mats g = cond (eqb (length mats) need) (set (erase mats g) c (some (up u))) g
+
+abbrev pub merge_at : ℕ → ℕ → ℕ → Option (Option Piece) → Grid → Grid
+merge_at need max c none g = g
+merge_at need max c (some none) g = g
+merge_at need max c (some (some u)) g =
+    cond (ltb u.plus max) (finish need c u (pick need 0 c u g) g) g
+
+-- 칸 c를 고르고 조합하기를 누른다. 조건이 안 맞으면 전장은 그대로다.
+abbrev pub merge : ℕ → ℕ → ℕ → Grid → Grid
+merge need max c g = merge_at need max c (get_elem? g c) g
+
+-- 조합하기를 여러 번 누른다.
+abbrev pub merges : ℕ → ℕ → List ℕ → Grid → Grid
+merges need max [] g = g
+merges need max (c ∷ cs) g = merges need max cs (merge need max c g)

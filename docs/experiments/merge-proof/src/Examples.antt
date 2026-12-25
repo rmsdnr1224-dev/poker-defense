@@ -1,0 +1,38 @@
+-- 직접 계산해 보는 예시. 규칙이 뜻대로 옮겨졌는지 눈으로 확인하는 용도다.
+from Prim.Native.Nat use ℕ
+from poker_merge.Rules use Piece, merge
+from std.List use [], ◌∷◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+-- 원페어(1) 근접(0) 유닛. s 는 문양, p 는 강화 단계.
+abbrev pair : ℕ → ℕ → Piece
+pair s p = record { suit = s; rank = 1; role = 0; plus = p }
+
+-- 2번 칸을 고르면 2번 칸이 +1 이 되고, 재료는 앞에서부터 찾은 0번 칸이다. 3번 칸은 남는다.
+two :
+    merge 1 3 2 [ some (pair 0 0), none, some (pair 0 0), some (pair 0 0) ]
+    ≡ none ∷ none ∷ some (pair 0 1) ∷ some (pair 0 0) ∷ []
+two = refl
+
+-- 문양이 다르면 합쳐지지 않는다.
+suits : merge 1 3 0 [ some (pair 0 0), some (pair 1 0) ] ≡ some (pair 0 0) ∷ some (pair 1 0) ∷ []
+suits = refl
+
+-- 강화 단계가 다르면 합쳐지지 않는다.
+levels : merge 1 3 0 [ some (pair 0 1), some (pair 0 0) ] ≡ some (pair 0 1) ∷ some (pair 0 0) ∷ []
+levels = refl
+
+-- +3 끼리는 합쳐지지 않는다.
+top : merge 1 3 0 [ some (pair 0 3), some (pair 0 3) ] ≡ some (pair 0 3) ∷ some (pair 0 3) ∷ []
+top = refl
+
+-- 3기 조합(재료 2)이면 두 마리로는 안 되고 세 마리면 된다.
+three_short :
+    merge 2 3 0 [ some (pair 0 0), some (pair 0 0) ] ≡ some (pair 0 0) ∷ some (pair 0 0) ∷ []
+three_short = refl
+
+three :
+    merge 2 3 0 [ some (pair 0 0), some (pair 0 0), some (pair 0 0) ]
+    ≡ some (pair 0 1) ∷ none ∷ none ∷ []
+three = refl

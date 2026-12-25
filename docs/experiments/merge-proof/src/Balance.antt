@@ -1,0 +1,51 @@
+-- 강화 배율이 "합치기 전 공격력 합"과 비교해 이득인지 손해인지. 특수 칸은 넣지 않았다.
+-- 배율은 balance.gd 의 MERGE_POWER [1.0, 2.0, 2.5, 3.0] 에 10을 곱해 정수로 적었다.
+from Prim.Native.Nat use suc, zero, ℕ, max, ◌*◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+
+abbrev pub power10 : ℕ → ℕ
+power10 zero = 10
+power10 (suc zero) = 20
+power10 (suc (suc zero)) = 25
+power10 (suc (suc (suc n))) = 30
+
+-- p 는 족보의 기본 공격력(8 ~ 2000).
+-- 단계가 오를수록 유닛 하나는 항상 강해진다.
+pub stronger : (p : ℕ)
+    → 0 < p
+    → (p * power10 0 < p * power10 1)
+      × (p * power10 1 < p * power10 2)
+      × (p * power10 2 < p * power10 3)
+stronger p h = (omega, omega, omega)
+
+-- 2기 조합: +1 은 두 유닛의 합과 똑같고, +2 와 +3 은 합보다 약하다.
+pub two_first : (p : ℕ) → p * power10 1 ≡ 2 * (p * power10 0)
+two_first p = omega
+
+pub two_later :
+    (p : ℕ) → 0 < p → (p * power10 2 < 2 * (p * power10 1)) × (p * power10 3 < 2 * (p * power10 2))
+two_later p h = (omega, omega)
+
+-- 3기 조합으로 바꾸면 +1 부터 모든 단계가 합보다 약하다.
+pub three_all : (p : ℕ)
+    → 0 < p
+    → (p * power10 1 < 3 * (p * power10 0))
+      × (p * power10 2 < 3 * (p * power10 1))
+      × (p * power10 3 < 3 * (p * power10 2))
+three_all p h = (omega, omega, omega)
+
+-- ---- 방어력까지 넣은 한 대 피해: max(공격력 − 방어력, 공격력 × 0.25)
+-- p 는 강화 배율을 뺀 공격력(병과·업그레이드·숙적 배율까지 곱한 값), a 는 방어력. 단위는 정수가 되도록 40배로 맞췄다.
+abbrev pub hit40 : ℕ → ℕ → ℕ → ℕ
+hit40 level p a = max (4 * (p * power10 level) - 40 * a) (p * power10 level)
+
+-- +1 한 기는 +0 두 기가 때린 합보다 약하지 않다. (방어력이 있으면 이득)
+pub armor_first : (p a : ℕ) → 2 * hit40 0 p a ≤ hit40 1 p a
+armor_first p a = grind
+
+-- 방어력이 얼마든 +2 한 기는 +1 두 기의 합보다 셀 수 없고(같거나 약함), +3 한 기는 +2 두 기의 합보다 항상 약하다.
+pub armor_second : (p a : ℕ) → 0 < p → hit40 2 p a ≤ 2 * hit40 1 p a
+armor_second p a h = grind
+
+pub armor_third : (p a : ℕ) → 0 < p → hit40 3 p a < 2 * hit40 2 p a
+armor_third p a h = grind

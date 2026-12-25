@@ -1,0 +1,385 @@
+-- Rules.antt 의 규칙에 대한 증명. 맨 아래 "결론" 부분이 읽을 내용이다.
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Bool use eqb, ltb
+from native.Decide use ℕ_discrete
+from native.List use get_elem?, length, set
+from native.Nat use zero-add
+from poker_merge.Rules use
+    Grid, MATERIALS, MERGE_MAX, Piece, erase, finish, hit, merge, merge_at, merges, pick, same, up
+from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- 준비: 지운 뒤의 전장을 한 번에 계산하는 함수
+
+abbrev clear : ℕ → ℕ → ℕ → Piece → Grid → Grid
+clear need i c u [] = []
+clear zero i c u (x ∷ g) = x ∷ g
+clear (suc need) i c u (x ∷ g) =
+    cond (hit i c u x) (none ∷ clear need (suc i) c u g) (x ∷ clear (suc need) (suc i) c u g)
+
+and_split : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+and_split true b e = (refl, e)
+and_split false b e = absurd (false≢true e)
+
+eqb_sound : (m n : ℕ) → eqb m n ≡ true → m ≡ n
+eqb_sound m n e = grind
+
+piece_eq :
+    (v u : Piece) → v.suit ≡ u.suit → v.rank ≡ u.rank → v.role ≡ u.role → v.plus ≡ u.plus → v ≡ u
+piece_eq v u a b c d i = record { suit = a i; rank = b i; role = c i; plus = d i }
+
+same_sound : (v u : Piece) → same v u ≡ true → v ≡ u
+same_sound v u e =
+    let p = and_split _ _ e in
+    let q = and_split _ _ p.1 in
+    let r = and_split _ _ q.1 in
+    piece_eq v u (eqb_sound _ _ r.0) (eqb_sound _ _ p.0) (eqb_sound _ _ q.0) (eqb_sound _ _ r.1)
+
+hit_sound : (i c : ℕ) (u : Piece) (x : Option Piece) → hit i c u x ≡ true → (i ≢ c) × (x ≡ some u)
+hit_sound i c u none e = absurd (false≢true e)
+hit_sound i c u (some v) e =
+    let p = and_split _ _ e in (λ q. grind only (p.0, q), ap some (same_sound v u p.1))
+
+set_middle : (pre g : Grid) (x y : Option Piece) → set (pre ++ x ∷ g) (length pre) y ≡ pre ++ y ∷ g
+set_middle [] g x y = refl
+set_middle (p ∷ pre) g x y = ap (λ t. p ∷ t) (set_middle pre g x y)
+
+length_snoc : (pre : Grid) (x : Option Piece) → length (pre ++ x ∷ []) ≡ suc (length pre)
+length_snoc [] x = refl
+length_snoc (p ∷ pre) x = ap suc (length_snoc pre x)
+
+-- 찾아서 하나씩 지우는 코드와 clear 는 같은 결과를 낸다.
+erase_clear : (need c : ℕ) (u : Piece) (pre g : Grid) (i : ℕ)
+    → i ≡ length pre
+    → erase (pick need i c u g) (pre ++ g) ≡ pre ++ clear need i c u g
+erase_clear need c u pre [] i e = refl
+erase_clear zero c u pre (x ∷ g) i e = refl
+erase_clear (suc need) c u pre (x ∷ g) i e =
+    go (erase_clear need c u (pre ++ none ∷ []) g (suc i) (ap suc e ∙ sym (length_snoc pre none)))
+      (erase_clear (suc need) c u (pre ++ x ∷ []) g (suc i) (ap suc e ∙ sym (length_snoc pre x)))
+      (hit i c u x)
+  where
+    go :
+        erase (pick need (suc i) c u g) ((pre ++ none ∷ []) ++ g)
+          ≡ (pre ++ none ∷ []) ++ clear need (suc i) c u g
+        → erase (pick (suc need) (suc i) c u g) ((pre ++ x ∷ []) ++ g)
+          ≡ (pre ++ x ∷ []) ++ clear (suc need) (suc i) c u g
+        → (b : Bool)
+        → erase
+            (cond b (i ∷ pick need (suc i) c u g) (pick (suc need) (suc i) c u g))
+            (pre ++ x ∷ g)
+          ≡ pre ++ cond b (none ∷ clear need (suc i) c u g) (x ∷ clear (suc need) (suc i) c u g)
+    go taken left true =
+        ap (λ k. erase (pick need (suc i) c u g) (set (pre ++ x ∷ g) k none)) e
+        ∙ ap (erase (pick need (suc i) c u g))
+            (set_middle pre g x none ∙ sym (append_assoc pre [ none ] g))
+        ∙ taken
+        ∙ append_assoc pre [ none ] (clear need (suc i) c u g)
+    go taken left false =
+        ap (erase (pick (suc need) (suc i) c u g)) (sym (append_assoc pre [ x ] g))
+        ∙ left
+        ∙ append_assoc pre [ x ] (clear (suc need) (suc i) c u g)
+
+-- ---- 전장의 합계
+
+abbrev weigh : (Piece → ℕ) → Option Piece → ℕ
+weigh f none = 0
+weigh f (some v) = f v
+
+-- 전장에 있는 모든 유닛의 f 값을 더한다.
+abbrev pub total : (Piece → ℕ) → Grid → ℕ
+total f [] = 0
+total f (x ∷ g) = weigh f x + total f g
+
+-- 재료를 지우면 합계는 정확히 (지운 수) × (유닛 하나의 값)만큼 준다.
+clear_total : (f : Piece → ℕ) (need i c : ℕ) (u : Piece) (g : Grid)
+    → total f (clear need i c u g) + length (pick need i c u g) * f u ≡ total f g
+clear_total f need i c u [] = omega
+clear_total f zero i c u (x ∷ g) = omega
+clear_total f (suc need) i c u (x ∷ g) =
+    go (clear_total f need (suc i) c u g) (clear_total f (suc need) (suc i) c u g) (hit i c u x)
+      refl
+  where
+    go :
+        total f (clear need (suc i) c u g) + length (pick need (suc i) c u g) * f u ≡ total f g
+        → total f (clear (suc need) (suc i) c u g) + length (pick (suc need) (suc i) c u g) * f u
+          ≡ total f g
+        → (b : Bool) → hit i c u x ≡ b
+        → total f (cond b (none ∷ clear need (suc i) c u g) (x ∷ clear (suc need) (suc i) c u g))
+            + length (cond b (i ∷ pick need (suc i) c u g) (pick (suc need) (suc i) c u g)) * f u
+          ≡ weigh f x + total f g
+    go taken left true e =
+        let w : weigh f x ≡ f u = ap (weigh f) (hit_sound i c u x e).1 in omega (w, taken)
+    go taken left false e = omega left
+
+set_total : (f : Piece → ℕ) (g : Grid) (c : ℕ) (u v : Piece)
+    → get_elem? g c ≡ some (some u)
+    → total f (set g c (some v)) + f u ≡ total f g + f v
+set_total f [] c u v e = grind
+set_total f (x ∷ g) zero u v e =
+    let w : x ≡ some u = cc in let k : weigh f x ≡ f u = ap (weigh f) w in omega
+set_total f (x ∷ g) (suc c) u v e = omega (set_total f g c u v e)
+
+-- ---- 칸 하나하나
+
+-- 지운 뒤 j번 칸은 그대로거나, 선택한 칸이 아닌 재료였고 이제 비었다.
+clear_cell : (need i c : ℕ) (u : Piece) (g : Grid) (j : ℕ)
+    → (get_elem? (clear need i c u g) j ≡ get_elem? g j)
+      ⊎ ((i + j ≢ c)
+          × (get_elem? g j ≡ some (some u))
+          × (get_elem? (clear need i c u g) j ≡ some none))
+clear_cell need i c u [] j = inl refl
+clear_cell zero i c u (x ∷ g) j = inl refl
+clear_cell (suc need) i c u (x ∷ g) j =
+    go (clear_cell need (suc i) c u g) (clear_cell (suc need) (suc i) c u g) (hit i c u x) refl j
+  where
+    shift : (n k : ℕ)
+        → (get_elem? (clear n (suc i) c u g) k ≡ get_elem? g k)
+          ⊎ ((suc i + k ≢ c)
+              × (get_elem? g k ≡ some (some u))
+              × (get_elem? (clear n (suc i) c u g) k ≡ some none))
+        → (get_elem? (clear n (suc i) c u g) k ≡ get_elem? g k)
+          ⊎ ((i + suc k ≢ c)
+              × (get_elem? g k ≡ some (some u))
+              × (get_elem? (clear n (suc i) c u g) k ≡ some none))
+    shift n k (inl p) = inl p
+    shift n k (inr p) = inr (λ q. p.0 (omega q), p.1, p.2)
+
+    go :
+        ((m : ℕ)
+          → (get_elem? (clear need (suc i) c u g) m ≡ get_elem? g m)
+            ⊎ ((suc i + m ≢ c)
+                × (get_elem? g m ≡ some (some u))
+                × (get_elem? (clear need (suc i) c u g) m ≡ some none)))
+        → ((m : ℕ)
+            → (get_elem? (clear (suc need) (suc i) c u g) m ≡ get_elem? g m)
+              ⊎ ((suc i + m ≢ c)
+                  × (get_elem? g m ≡ some (some u))
+                  × (get_elem? (clear (suc need) (suc i) c u g) m ≡ some none)))
+        → (b : Bool) → hit i c u x ≡ b
+        → (k : ℕ)
+        → let after =
+            cond b (none ∷ clear need (suc i) c u g) (x ∷ clear (suc need) (suc i) c u g) in
+          (get_elem? after k ≡ get_elem? (x ∷ g) k)
+          ⊎ ((i + k ≢ c) × (get_elem? (x ∷ g) k ≡ some (some u)) × (get_elem? after k ≡ some none))
+    go taken left true e zero =
+        let h = hit_sound i c u x e in inr (λ q. h.0 (omega q), ap some h.1, refl)
+    go taken left true e (suc k) = shift need k (taken k)
+    go taken left false e zero = inl refl
+    go taken left false e (suc k) = shift (suc need) k (left k)
+
+set_here : (g : Grid) (c : ℕ) (x y : Option Piece)
+    → get_elem? g c ≡ some x
+    → get_elem? (set g c y) c ≡ some y
+set_here [] c x y e = grind
+set_here (z ∷ g) zero x y e = refl
+set_here (z ∷ g) (suc c) x y e = set_here g c x y e
+
+set_else : (g : Grid) (c j : ℕ) (y : Option Piece) → j ≢ c → get_elem? (set g c y) j ≡ get_elem? g j
+set_else [] c j y n = refl
+set_else (z ∷ g) zero zero y n = absurd (n refl)
+set_else (z ∷ g) zero (suc j) y n = refl
+set_else (z ∷ g) (suc c) zero y n = refl
+set_else (z ∷ g) (suc c) (suc j) y n = set_else g c j y λ e. n (ap suc e)
+
+clear_keeps : (need c : ℕ) (u : Piece) (g : Grid)
+    → get_elem? g c ≡ some (some u)
+    → get_elem? (clear need 0 c u g) c ≡ some (some u)
+clear_keeps need c u g e = elim (clear_cell need 0 c u g c) [
+  | inl p ↦ p ∙ e
+  | inr p ↦ absurd (p.0 (zero-add c))
+]
+
+-- 조합은 전장을 그대로 두거나, 조건을 모두 갖춘 뒤 재료를 지우고 선택한 칸을 한 단계 올린다.
+abbrev Done : ℕ → ℕ → ℕ → Grid → Type 0
+Done need max c g =
+    (u : Piece) × (get_elem? g c ≡ some (some u))
+    × (u.plus < max)
+    × (length (pick need 0 c u g) ≡ need)
+    × (merge need max c g ≡ set (clear need 0 c u g) c (some (up u)))
+
+merge_cases : (need max c : ℕ) (g : Grid) → (merge need max c g ≡ g) ⊎ Done need max c g
+merge_cases need max c g = go (get_elem? g c) refl
+  where
+    go : (x : Option (Option Piece))
+        → get_elem? g c ≡ x
+        → (merge need max c g ≡ g) ⊎ Done need max c g
+    go none e = inl (ap (λ x. merge_at need max c x g) e)
+    go (some none) e = inl (ap (λ x. merge_at need max c x g) e)
+    go (some (some u)) e = low (ltb u.plus max) refl
+      where
+        start : merge need max c g ≡ merge_at need max c (some (some u)) g
+        start = ap (λ x. merge_at need max c x g) e
+
+        low : (b : Bool) → ltb u.plus max ≡ b → (merge need max c g ≡ g) ⊎ Done need max c g
+        low false l = inl (start ∙ ap (λ b. cond b (finish need c u (pick need 0 c u g) g) g) l)
+        low true l = enough (eqb (length (pick need 0 c u g)) need) refl
+          where
+            next : merge need max c g ≡ finish need c u (pick need 0 c u g) g
+            next = start ∙ ap (λ b. cond b (finish need c u (pick need 0 c u g) g) g) l
+
+            enough : (b : Bool)
+                → eqb (length (pick need 0 c u g)) need ≡ b
+                → (merge need max c g ≡ g) ⊎ Done need max c g
+            enough false n =
+                inl
+                  (next ∙ ap (λ b. cond b (set (erase (pick need 0 c u g) g) c (some (up u))) g) n)
+            enough true n = inr (u, e, grind only l, eqb_sound _ _ n,
+                next
+                  ∙ ap (λ b. cond b (set (erase (pick need 0 c u g) g) c (some (up u))) g) n
+                  ∙ ap (λ h. set h c (some (up u))) (erase_clear need c u [] g 0 refl))
+
+-- 합계 f 가 "유닛 (need+1)개 = 한 단계 높은 유닛 1개"를 만족하면 조합은 합계를 바꾸지 않는다.
+keeps_total : (f : Piece → ℕ) (need max c : ℕ) (g : Grid)
+    → ((v : Piece) → f (up v) ≡ suc need * f v)
+    → total f (merge need max c g) ≡ total f g
+keeps_total f need max c g law = go (merge_cases need max c g)
+  where
+    go : (merge need max c g ≡ g) ⊎ Done need max c g → total f (merge need max c g) ≡ total f g
+    go (inl p) = ap (total f) p
+    go (inr (u, here, low, n, p)) =
+        let a = set_total f (clear need 0 c u g) c u (up u) (clear_keeps need c u g here) in
+        let b = clear_total f need 0 c u g in
+        let b' : total f (clear need 0 c u g) + need * f u ≡ total f g =
+          ap (λ k. total f (clear need 0 c u g) + k * f u) (sym n) ∙ b in
+        ap (total f) p ∙ omega (a, b', law u)
+
+-- ==== 결론 ====
+-- need 는 재료 수(합치는 수 − 1), max 는 최대 강화 단계다. 아래 정리는 모든 need, max, 전장 크기에서 성립한다.
+
+-- 1. 성공한 조합은 전장의 유닛 수를 정확히 need 만큼 줄인다. 실패하면 전장이 그대로다.
+pub units_drop : (need max c : ℕ) (g : Grid)
+    → (merge need max c g ≡ g) ⊎ (total (λ _. 1) (merge need max c g) + need ≡ total (λ _. 1) g)
+units_drop need max c g = go (merge_cases need max c g)
+  where
+    go :
+        (merge need max c g ≡ g) ⊎ Done need max c g
+        → (merge need max c g ≡ g) ⊎ (total (λ _. 1) (merge need max c g) + need ≡ total (λ _. 1) g)
+    go (inl p) = inl p
+    go (inr (u, here, low, n, p)) =
+        let a = set_total (λ _. 1) (clear need 0 c u g) c u (up u) (clear_keeps need c u g here) in
+        let b = clear_total (λ _. 1) need 0 c u g in
+        inr (ap (λ h. total (λ _. 1) h + need) p ∙ omega (a, b, n))
+
+-- 2. 유닛이 복제되거나 사라지지 않는다. +p 유닛을 원본 (need+1)^p 기로 세면, 어떤 문양·족보·병과를
+--    골라 세어도(kind) 조합 전후의 원본 수가 같다.
+pub originals_kept : (kind : ℕ → ℕ → ℕ → ℕ) (need max c : ℕ) (g : Grid)
+    → total (λ v. kind v.suit v.rank v.role * suc need ^ v.plus) (merge need max c g)
+      ≡ total (λ v. kind v.suit v.rank v.role * suc need ^ v.plus) g
+originals_kept kind need max c g =
+    keeps_total (λ v. kind v.suit v.rank v.role * suc need ^ v.plus) need max c g λ v. grind
+
+-- 3. 모든 유닛이 max 이하였다면, 조합을 몇 번 해도 max 를 넘는 유닛은 없다.
+abbrev pub Capped : ℕ → Grid → Type 0
+Capped max g = (j : ℕ) (v : Piece) → get_elem? g j ≡ some (some v) → v.plus ≤ max
+
+-- 4. 조합 뒤 각 칸은 그대로이거나, 비었거나(재료), 선택한 칸에서 한 단계 오른 같은 유닛이다.
+abbrev pub Cell : ℕ → ℕ → ℕ → Grid → ℕ → Type 0
+Cell need max c g j =
+    (get_elem? (merge need max c g) j ≡ get_elem? g j)
+    ⊎ (((u : Piece) × (j ≢ c)
+          × (get_elem? g c ≡ some (some u))
+          × (get_elem? g j ≡ some (some u))
+          × (get_elem? (merge need max c g) j ≡ some none))
+        ⊎ ((u : Piece) × (j ≡ c)
+            × (get_elem? g j ≡ some (some u))
+            × (u.plus < max)
+            × (get_elem? (merge need max c g) j ≡ some (some (up u)))))
+
+pub each_cell : (need max c : ℕ) (g : Grid) (j : ℕ) → Cell need max c g j
+each_cell need max c g j = go (merge_cases need max c g)
+  where
+    go : (merge need max c g ≡ g) ⊎ Done need max c g → Cell need max c g j
+    go (inl p) = inl (ap (λ h. get_elem? h j) p)
+    go (inr (u, here, low, n, p)) = at (ℕ_discrete j c)
+      where
+        at : Dec (j ≡ c) → Cell need max c g j
+        at (yes q) = inr (
+            inr (u, q, ap (get_elem? g) q ∙ here, low,
+              ap (λ h. get_elem? h j) p
+                ∙ ap (get_elem? (set (clear need 0 c u g) c (some (up u)))) q
+                ∙ set_here (clear need 0 c u g) c (some u) (some (up u))
+                    (clear_keeps need c u g here)))
+        at (no q) =
+            let s = ap (λ h. get_elem? h j) p ∙ set_else (clear need 0 c u g) c j (some (up u)) q in
+            elim (clear_cell need 0 c u g j) [
+              | inl r ↦ inl (s ∙ r)
+              | inr r ↦ inr (inl (u, q, here, r.1, s ∙ r.2))
+            ]
+
+pub capped_merge : (need max c : ℕ) (g : Grid) → Capped max g → Capped max (merge need max c g)
+capped_merge need max c g ok j v e = go (each_cell need max c g j)
+  where
+    go : Cell need max c g j → v.plus ≤ max
+    go (inl p) = ok j v (sym p ∙ e)
+    go (inr (inl (u, _, _, _, p))) = let bad : some none ≡ some (some v) = sym p ∙ e in absurd cc
+    go (inr (inr (u, _, _, low, p))) =
+        let q : some (some (up u)) ≡ some (some v) = sym p ∙ e in
+        let r : up u ≡ v = cc in let s : suc u.plus ≡ v.plus = ap (λ w. w.plus) r in omega
+
+pub capped_merges :
+    (need max : ℕ) (cs : List ℕ) (g : Grid) → Capped max g → Capped max (merges need max cs g)
+capped_merges need max [] g ok = ok
+capped_merges need max (c ∷ cs) g ok =
+    capped_merges need max cs (merge need max c g) (capped_merge need max c g ok)
+
+-- 5. 조합이 실제로 된다: 고른 유닛이 max 미만이고 똑같은 유닛이 다른 칸에 need 기 이상 있으면,
+--    선택한 칸의 유닛이 한 단계 오른다. (이 정리가 없으면 "아무것도 안 하는 조합"도 1~4를 만족한다.)
+
+-- c번 칸을 뺀 나머지 칸에 있는, u 와 똑같은 유닛의 수 (i 는 첫 칸의 번호)
+abbrev pub copies : ℕ → ℕ → Piece → Grid → ℕ
+copies i c u [] = 0
+copies i c u (x ∷ g) = cond (hit i c u x) (suc (copies (suc i) c u g)) (copies (suc i) c u g)
+
+pick_enough : (need i c : ℕ) (u : Piece) (g : Grid)
+    → need ≤ copies i c u g
+    → length (pick need i c u g) ≡ need
+pick_enough need i c u [] h = omega
+pick_enough zero i c u (x ∷ g) h = refl
+pick_enough (suc need) i c u (x ∷ g) h =
+    go (pick_enough need (suc i) c u g) (pick_enough (suc need) (suc i) c u g) (hit i c u x) h
+  where
+    go :
+        (need ≤ copies (suc i) c u g → length (pick need (suc i) c u g) ≡ need)
+        → (suc need ≤ copies (suc i) c u g → length (pick (suc need) (suc i) c u g) ≡ suc need)
+        → (b : Bool) → suc need ≤ cond b (suc (copies (suc i) c u g)) (copies (suc i) c u g)
+        → length (cond b (i ∷ pick need (suc i) c u g) (pick (suc need) (suc i) c u g)) ≡ suc need
+    go taken left true k = ap suc (taken (omega k))
+    go taken left false k = left k
+
+pub merge_works : (need max c : ℕ) (u : Piece) (g : Grid)
+    → get_elem? g c ≡ some (some u)
+    → u.plus < max
+    → need ≤ copies 0 c u g
+    → get_elem? (merge need max c g) c ≡ some (some (up u))
+merge_works need max c u g here low many =
+    ap (λ h. get_elem? h c)
+      (ap (λ x. merge_at need max c x g) here
+        ∙ ap (λ b. cond b (finish need c u (pick need 0 c u g) g) g) l
+        ∙ ap (λ b. cond b (set (erase (pick need 0 c u g) g) c (some (up u))) g) k
+        ∙ ap (λ h. set h c (some (up u))) (erase_clear need c u [] g 0 refl))
+    ∙ set_here (clear need 0 c u g) c (some u) (some (up u)) (clear_keeps need c u g here)
+  where
+    l : ltb u.plus max ≡ true
+    l = grind
+
+    e : length (pick need 0 c u g) ≡ need
+    e = pick_enough need 0 c u g many
+
+    k : eqb (length (pick need 0 c u g)) need ≡ true
+    k = grind only e
+
+-- ==== 지금 게임 설정(balance.gd)에 넣은 모습 ====
+
+pub game_cap : (cs : List ℕ) (g : Grid)
+    → Capped MERGE_MAX g
+    → Capped MERGE_MAX (merges MATERIALS MERGE_MAX cs g)
+game_cap = capped_merges MATERIALS MERGE_MAX
+
+pub game_units : (c : ℕ) (g : Grid)
+    → (merge MATERIALS MERGE_MAX c g ≡ g)
+      ⊎ (total (λ _. 1) (merge MATERIALS MERGE_MAX c g) + MATERIALS ≡ total (λ _. 1) g)
+game_units = units_drop MATERIALS MERGE_MAX
