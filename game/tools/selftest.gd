@@ -299,7 +299,7 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 			g._confirm_merge()
 			if unit.get("plus", 0) != level or unit.rank != rank or g.grid[0][1] != null:
 				fails += 1
-			if not is_equal_approx(g.unit_stat(unit).dmg, base * [1.0, 2.0, 2.5, 3.0][level]):
+			if not is_equal_approx(g.unit_stat(unit).dmg, base * [1.0, 2.0, 4.5, 10.0][level]):
 				fails += 1
 			if g._unit_of(JSON.parse_string(JSON.stringify(unit)), true).get("plus", 0) != level:
 				fails += 1
