@@ -17,6 +17,8 @@ func _initialize() -> void:
 	fails += _smoke()
 	fails += _company_sequence()
 	fails += _wall_survival()
+	fails += _wall_stacks()
+	fails += _lane_spread()
 	if backup.is_empty():
 		sd.clear_run()
 	else:
@@ -95,6 +97,130 @@ func _wall_survival() -> int:
 			fails += 1
 			print("FAIL 벽 생존 시간: 기대 %.3f초" % target)
 	g.free()
+	return fails
+
+
+## A86: 칩벽 더미는 벽 체력만큼만 남고, 맞은 곳부터 무너지며, 저장값으로 복원된다
+func _wall_stacks() -> int:
+	var g = load("res://scenes/game.tscn").instantiate()
+	g.autosave = false
+	root.add_child(g)
+	var fails := 0
+	var total: int = g.STACKS * g.LAYERS
+	g.new_game()
+	if total != 100 or g.chips_left != 100 or _sum(g.stack_heights) != 100 or not g.falling_chips.is_empty():
+		fails += 1
+		print("FAIL 칩벽 시작 상태: %d개, 낙하 %d" % [g.chips_left, g.falling_chips.size()])
+	var xs := [0.0, Balance.WORLD_W * 0.5, Balance.WORLD_W]
+	var hp: float = Balance.WALL_HP
+	var i := 0
+	while hp > 0.0:
+		hp = maxf(hp - 0.3, 0.0)
+		g.wall = hp
+		var before: int = g.chips_left
+		g._damage_stacks(xs[i % 3])
+		i += 1
+		var in_range := true
+		for h in g.stack_heights:
+			in_range = in_range and h >= 0 and h <= g.LAYERS
+		if not in_range or _sum(g.stack_heights) != g.chips_left or g.chips_left != g._chip_target() or g.chips_left > before:
+			fails += 1
+			print("FAIL 칩벽 손상: 벽 %.1f, 칩 %d, 합 %d" % [hp, g.chips_left, _sum(g.stack_heights)])
+			break
+	if g.chips_left != 0 or g.falling_chips.size() != total:
+		fails += 1
+		print("FAIL 칩벽 전부 붕괴: 남은 %d, 낙하 %d" % [g.chips_left, g.falling_chips.size()])
+	# 첫 칩은 맞은 x 의 더미에서 떨어진다 (가운데는 9·10번 더미 사이)
+	for case in [[xs[0], [0]], [xs[1], [9, 10]], [xs[2], [g.STACKS - 1]]]:
+		g._reset_stacks()
+		g.wall = Balance.WALL_HP - 1.0
+		g._damage_stacks(case[0])
+		if g.falling_chips.size() != 1 or not int(g.falling_chips[0].x) in case[1]:
+			fails += 1
+			print("FAIL 칩벽 피격 위치: x=%.0f -> %s" % [case[0], g.falling_chips])
+	# 복원 (이어하기처럼 new_game → wall → _restore_stacks). 저장값은 JSON 처럼 실수
+	var saved := []
+	saved.resize(g.STACKS)
+	saved.fill(0.0)
+	for k in 8:
+		saved[k] = 5.0
+	saved[8] = 4.0
+	var full := []
+	full.resize(g.STACKS)
+	full.fill(5.0)
+	for case in [[saved, true], [full, false], [null, false]]:
+		g.new_game()
+		g.wall = 44.0
+		g._restore_stacks(case[0])
+		var ok: bool = g.chips_left == g._chip_target() and _sum(g.stack_heights) == g.chips_left and g.falling_chips.is_empty()
+		if case[1]:
+			ok = ok and Array(g.stack_heights) == saved.map(func(v): return int(v))
+		if not ok:
+			fails += 1
+			print("FAIL 칩벽 복원: %s -> %s, 낙하 %d" % [case[0], g.stack_heights, g.falling_chips.size()])
+	g.free()
+	print("칩벽 검사: %s" % ("OK" if fails == 0 else "실패 %d" % fails))
+	return fails
+
+
+func _sum(a: PackedInt32Array) -> int:
+	var n := 0
+	for v in a:
+		n += v
+	return n
+
+
+## A87: 벽 앞에서 적이 5자리에 고르게 나뉘어 서고 길을 벗어나지 않는다 (유닛 없음)
+func _lane_spread() -> int:
+	var g = load("res://scenes/game.tscn").instantiate()
+	g.autosave = false
+	root.add_child(g)
+	var fails := 0
+	seed(20261225)
+	for boss in [false, true]:
+		g.new_game()
+		g.round_no = 52 if boss else 20  # 숙적 체력은 숙적 라운드에만 있다
+		g.phase = "wave"
+		g.spawn_q.clear()
+		for i in (1 if boss else 25):
+			g._spawn({"boss": boss, "suit": Balance.SUITS[0]})
+		var arrived := false
+		var off_road := 0.0  # 걷는 동안 길 가장자리를 넘은 최대 거리
+		for step in 60 * 120:
+			g.wall = Balance.WALL_HP  # 도착 전에 벽이 무너지지 않게
+			g._wave_step(g.FIXED_DT)
+			arrived = true
+			for e in g.enemies:
+				var half: float = Balance.PATH_W * Balance.CELL * 0.5 + g.MOUTH_EXTRA * g.S * g._flare(e.y)
+				off_road = maxf(off_road, absf(e.x - g.path_x(e.y)) - half)
+				arrived = arrived and e.y <= Balance.WALL_Y + 14
+			if arrived:
+				break
+		if g.enemies.size() != (1 if boss else 25) or not arrived or off_road > 0.01:
+			fails += 1
+			print("FAIL 적 이동: boss=%s 도착=%s 길 밖 %.1f" % [boss, arrived, off_road])
+		var counts := [0, 0, 0, 0, 0]
+		for e in g.enemies:
+			if boss:
+				if e.x - 24 * g.S < 0.0 or e.x + 24 * g.S > Balance.WORLD_W:
+					fails += 1
+					print("FAIL 숙적 화면 밖: x=%.1f" % e.x)
+				continue
+			var lane: int = e.lane
+			if lane < 0 or lane > 4:
+				fails += 1
+				print("FAIL 적 자리 번호: %d" % lane)
+				continue
+			counts[lane] += 1
+			var want: float = Balance.WORLD_W * 0.5 + (lane - 2) * g.LANE_STEP
+			if absf(e.x - want) > g.LANE_STEP * 0.5:
+				fails += 1
+				print("FAIL 적 자리 위치: lane %d x=%.1f (기대 %.1f)" % [lane, e.x, want])
+		if not boss and counts != [5, 5, 5, 5, 5]:
+			fails += 1
+			print("FAIL 적 자리 분배: %s" % [counts])
+	g.free()
+	print("적 자리 검사: %s" % ("OK" if fails == 0 else "실패 %d" % fails))
 	return fails
 
 
