@@ -1690,6 +1690,24 @@ func _restart_cancel() -> void:
 	_sync_top_buttons()
 
 
+## 안드로이드 뒤로 가기: 맨 위 창부터 닫고, 열린 창이 없으면 설정 창을 띄운다 (판이 바로 꺼지지 않게)
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	if over.visible:
+		Game.goto_menu()
+	elif setting_dim.visible:
+		setting_dim.hide()
+	elif menu_dim.visible:
+		_restart_cancel()
+	elif merge_dim.visible:
+		merge_dim.hide()
+	elif help.visible:
+		help.hide()
+	else:
+		_open_menu()
+
+
 # ================= UI 만들기 =================
 
 func _place(c: Control, pos: Vector2, sz: Vector2) -> Control:
