@@ -20,5 +20,5 @@ Godot는 self-contained 모드: 데이터는 `D:\gamedev\_tools\editor_data\` (�
 `D:\gamedev\_tools\Godot_v4.7.2-stable_win64_console.exe --headless --path D:\gamedev\poker-defense\game --export-debug "Android" D:\gamedev\poker-defense\build\test.apk`
 
 ## ④ 프로젝트 쪽에서 미리 할 것
-- Android 프리셋 추가 시: 패키지명(예: com.example.pokerdefense), 아키텍처 arm64-v8a, 화면 방향은 project.godot 설정(세로)을 따름
+- Android 프리셋 추가 시: 패키지명(예: com.fourkings.pokerdefense), 아키텍처 arm64-v8a, 화면 방향은 project.godot 설정(세로)을 따름
 - 앱 이름·아이콘 확인

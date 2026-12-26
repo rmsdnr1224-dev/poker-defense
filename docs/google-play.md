@@ -8,7 +8,7 @@
 |---|---|
 | 대상 API 36 이상 ([문서](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)) | Godot 4.7.2 템플릿 기본값이 36 |
 | AAB 형식, 앱 서명 ([문서](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en)) | 프리셋 있음. 업로드 키는 **아직 없음** |
-| 패키지 이름 (올린 뒤 변경·재사용 불가) | **개발자 결정 필요**. 프리셋의 `com.example.pokerdefense`는 시험용이라 그대로 올리면 안 됨 |
+| 패키지 이름 (올린 뒤 변경·재사용 불가) | `com.fourkings.pokerdefense` (개발자 결정 2026-12-26) |
 | 앱 아이콘 512, 대표 이미지 1024×500 ([문서](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)) | `art/store/` (`art/build_store_assets.py`로 다시 만듦) |
 | 스크린샷 2~8장 (게임 추천 노출은 1080×1920 이상 3장) | 2장 있음. 전투 장면은 폰에서 찍는 것이 좋음 |
 | 짧은 설명 80자, 자세한 설명 4000자 | 아래 3장 |
@@ -24,7 +24,9 @@
 
 ## 2. 서명 키
 - 업로드 키(`*.jks`, `*.keystore`)와 비밀번호는 저장소에 올리지 않는다 (`.gitignore`에 있음). 개발자가 따로 두 곳 이상에 보관한다.
-- 빌드할 때는 환경 변수 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD`로 넘긴다.
+- 키 만들기 (개발자 PC, JDK 17 필요): `keytool -genkeypair -v -keystore C:\gamedev\keys\pokerdefense-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Four Kings"`
+- 서명 없는 AAB를 받아 PC에서 서명하기: `jarsigner -keystore C:\gamedev\keys\pokerdefense-upload.jks poker-defense-unsigned.aab upload`
+- 한 PC에서 빌드와 서명을 같이 할 때는 환경 변수 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD`로 넘긴다.
 - 올릴 때마다 `export_presets.cfg`의 `version/code`를 1씩 올린다.
 
 ## 3. 스토어 문구
