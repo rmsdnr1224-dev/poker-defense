@@ -244,11 +244,23 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 	g.summon()  # 교체 전에는 소환 불가
 	if g.summoned:
 		fails += 1
-	g.card_act(4, true)
+	var ally: Vector2i = g.PRACTICE_ALLY
+	var first = g.grid[ally.y][ally.x]
+	if first == null or first.rank != 1 or first.role != "근접" or first.suit != "♠":
+		fails += 1
+	g.card_act(0, true)
+	g.card_act(1, true)
+	if g.practice_step != 0 or g.hand[0].v != 2 or g.hand[1].v != 2:
+		fails += 1
+	g.swap_all()
+	if Poker.eval_hand(g.hand)[0] != 1:
+		fails += 1
 	g.summon()
 	if g.practice_step != 2 or g.pending.size() != 1:
 		fails += 1
-	var c := Vector2i(0, 3)
+	g.on_field(g._cell_rect(ally.x, ally.y).get_center())
+	g.on_field(Vector2(g.path_x(g.row_y(3)), g.row_y(3)))
+	var c := Vector2i(3, 3)
 	var at: Vector2 = g._cell_rect(c.x, c.y).get_center()
 	g.on_field(at)
 	if g.practice_step != 3 or g.grid[c.y][c.x] == null:
@@ -258,7 +270,13 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 		var rank: int = u.rank
 		var role: String = u.role
 		var suit: String = u.suit
+		if rank != 1 or role != "근접" or suit != "♠" or g._merge_materials(c) != [ally]:
+			fails += 1
+		var before: Array = g.grid.duplicate(true)
 		g.upgrade(role)
+		if g.grid != before:
+			fails += 1
+			print("FAIL 연습판 강화로 배치 유닛 변경")
 		if g.practice_step != 4 or g.lv[role] != 1 or g._merge_materials(c).size() != 1:
 			fails += 1
 		g._request_merge()
@@ -267,7 +285,7 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 		g._confirm_merge()
 		if g.practice_step != 5 or g.grid[c.y][c.x].rank != rank or u.get("plus", 0) != 1 or g.grid[c.y][c.x].suit != suit or g.grid[c.y][c.x].role != role:
 			fails += 1
-		if g.grid[c.y].filter(func(v): return v != null).size() != 1:
+		if g.grid[ally.y][ally.x] != null or g.grid[c.y].filter(func(v): return v != null).size() != 1:
 			fails += 1
 	if sd.data.run != old_run or sd.data.stats != old_stats or sd.data.tutorial_done:
 		fails += 1

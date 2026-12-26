@@ -133,6 +133,8 @@ var practice_mode := false
 var practice_replay := false
 var practice_step := 0
 var practice_cell := NONE
+const PRACTICE_ALLY := Vector2i(2, 3)
+const PRACTICE_PAIR := {"suit": "♠", "rank": 1, "role": "근접"}
 var practice_hint: Control
 var merge_yes: Button
 const PRACTICE_STEPS := ["1/5  카드 교체", "2/5  소환", "3/5  배치", "4/5  강화", "5/5  조합", "연습 완료"]
@@ -281,6 +283,8 @@ func _practice_tile() -> Rect2:
 			var rect := Rect2(origin + tile.position * cam_s, tile.size * cam_s)
 			if not zone.encloses(rect):
 				continue
+			if row == PRACTICE_ALLY.y and col == PRACTICE_ALLY.x + 1:
+				return rect
 			var score := rect.get_center().distance_to(zone.get_center())
 			if col != left - 1 and col != left:
 				score += 800.0
@@ -307,10 +311,10 @@ func _practice_action() -> String:
 		return "카드 열기를 누르세요"
 	match practice_step:
 		0: return "5 아래의 교체를 누르세요"
-		1: return "소환하기를 누르세요"
-		2: return "금색 칸에 유닛을 놓으세요"
-		3: return "%s 버튼을 눌러 강화하세요" % grid[practice_cell.y][practice_cell.x].role
-		4: return "조합하기를 누르세요" if merge_dim.visible else "조합 버튼을 누르세요"
+		1: return "원페어 근접 유닛을 소환해요"
+		2: return "금색 칸에 한 기 더 놓으세요"
+		3: return "근접 2기 공격력 +%d%%" % roundi(B.UP_DMG * 100)
+		4: return "조합하기를 누르세요" if merge_dim.visible else "두 유닛을 조합하세요"
 		_: return "연습 종료를 누르세요" if practice_replay else "실전 시작을 누르세요"
 
 
@@ -326,6 +330,12 @@ func _draw_practice_hint() -> void:
 	var gold := Table.GOLD.lerp(Color("fff0a4"), pulse_t)
 	# 강조 영역만 밝게 남긴다. 조합 확인창은 소모할 유닛을 읽을 수 있게 유지한다.
 	var focus := r
+	if practice_step == 2:
+		var ally := _cell_rect(PRACTICE_ALLY.x, PRACTICE_ALLY.y)
+		var origin := field.position + (_off() - cam * cam_s).round()
+		var buddy := Rect2(origin + ally.position * cam_s, ally.size * cam_s)
+		if absf(buddy.end.x - r.position.x) <= 2 * S * cam_s + 1 and is_equal_approx(buddy.position.y, r.position.y):
+			focus = r.merge(buddy)
 	if practice_step == 0 and card_open:
 		focus = r.merge(card_boxes[2].get_global_rect())
 	var cut := focus.grow(3).intersection(Rect2(Vector2.ZERO, layer.size))
@@ -390,6 +400,9 @@ func new_game() -> void:
 		var row := []
 		row.resize(B.COLS)
 		grid.append(row)
+	if practice_mode:
+		# 카드 창을 열기 전부터 한 기가 있다. 배치음이나 소환 연출은 재생하지 않는다.
+		grid[PRACTICE_ALLY.y][PRACTICE_ALLY.x] = _unit_of(PRACTICE_PAIR, true)
 	phase = "prep"
 	speed = int(SaveData.data.speed)
 	toast = null
@@ -406,15 +419,17 @@ func new_game() -> void:
 func start_prep() -> void:
 	phase = "prep"
 	timer = B.PREP
+	card_st = ["open", "open", "open", "open", "open"]
 	if practice_mode:
-		# 연습용 고정 카드: 교체 후에도 높은 족보가 우연히 완성되어 조합을 막지 않는다.
+		# 2 두 장은 일괄 교체에도 유지하고 나머지 숫자는 서로 겹치지 않게 한다.
+		card_st[0] = "kept"
+		card_st[1] = "kept"
 		hand = [{"v":2,"s":"♠"},{"v":2,"s":"♥"},{"v":5,"s":"♦"},{"v":9,"s":"♣"},{"v":13,"s":"♠"}]
 		deck = [{"v":3,"s":"♥"},{"v":6,"s":"♦"},{"v":10,"s":"♣"},{"v":12,"s":"♠"},{"v":14,"s":"♥"}]
 	else:
 		deck = Poker.make_deck()
 		hand = deck.slice(0, B.HAND_SIZE)
 		deck = deck.slice(B.HAND_SIZE)
-	card_st = ["open", "open", "open", "open", "open"]
 	summoned = false
 	card_open = true
 	pending = []
@@ -526,9 +541,11 @@ func summon() -> void:
 	card_st = card_st.map(func(s): return "kept" if s == "open" else s)
 	if not practice_mode:
 		SaveData.stat_add("r%d" % ev[0])
+		pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	else:
+		# 동점 문양 무작위 선택은 실전에서만 사용한다.
+		pending.append(PRACTICE_PAIR.duplicate())
 		practice_step = 2
-	pending.append(Poker.make_unit(hand, ev[0], ev[1]))
 	sel_p = 0
 	sel_p_pick = false
 	card_open = false  # 소환하면 맵으로 돌아가서 배치
@@ -744,16 +761,6 @@ func upgrade(role: String) -> void:
 		SaveData.stat_add("ups")
 	lv[role] += 1
 	if practice_mode:
-		# 본게임이 아닌 연습용 재료 한 기를 같은 행에 배치.
-		var u = grid[practice_cell.y][practice_cell.x]
-		var count := 0
-		for x in B.COLS:
-			if grid[practice_cell.y][x] == null:
-				var c2 := Vector2i(x, practice_cell.y)
-				grid[c2.y][c2.x] = _placed(u, c2)
-				count += 1
-				if count == B.MERGE_COUNT - 1:
-					break
 		sel_u = practice_cell
 		practice_step = 4
 	render()
@@ -797,6 +804,9 @@ func on_field(w: Vector2) -> void:
 	if practice_mode and practice_step != 2:
 		return
 	var c = cell_at(w)
+	# 길이나 기존 유닛을 눌러도 대기 유닛 선택을 유지한다.
+	if practice_mode and (c == null or grid[c.y][c.x] != null):
+		return
 	if c == null:
 		sel_p = -1
 		sel_p_pick = false
