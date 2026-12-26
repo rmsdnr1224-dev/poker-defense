@@ -14,9 +14,13 @@
 | 짧은 설명 80자, 자세한 설명 4000자 | 아래 3장 |
 | 개인정보처리방침 주소, 데이터 보안 양식 ([문서](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en)) | 초안은 아래 4장. 공개 주소와 문의 이메일 필요. 내부 테스트만 할 때는 양식 면제 |
 | 콘텐츠 등급 설문 ([문서](https://support.google.com/googleplay/android-developer/answer/9859655?hl=en)) | 콘솔에서 작성. 포커 족보를 쓰지만 돈을 걸거나 상품을 받지 않는다고 사실대로 답함 |
-| 2023-11-13 이후 만든 개인 계정: 테스터 12명, 14일 연속 비공개 테스트 ([문서](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)) | 해당 여부 확인 중 |
+| 2023-11-13 이후 만든 개인 계정: 테스터 12명, 14일 연속 비공개 테스트 ([문서](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)) | 개인 계정인지 확인 중. 개발자가 테스터 15명쯤 모을 수 있다고 함 |
 
 개인 계정은 스토어에 **법적 이름과 국가, 개발자 이메일이 공개**되고, 수익을 내면 주소 전체도 공개된다 ([문서](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en)).
+
+시험 빌드 결과(2026-12-26, 클라우드): AAB 54MB, 대상 API 36, 64비트 라이브러리 16KB 페이지 정렬 확인. 폰 실행은 아직 확인 못 함.
+빌드 도구: JDK 17 이상(21로 확인), SDK `platform-tools`·`build-tools;36.1.0`·`platforms;android-36`.
+명령: `godot --headless --path game --install-android-build-template --export-release Android build/android/poker-defense.aab`
 
 ## 2. 서명 키
 - 업로드 키(`*.jks`, `*.keystore`)와 비밀번호는 저장소에 올리지 않는다 (`.gitignore`에 있음). 개발자가 따로 두 곳 이상에 보관한다.

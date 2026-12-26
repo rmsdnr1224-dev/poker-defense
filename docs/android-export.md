@@ -1,4 +1,6 @@
 # 안드로이드 내보내기 점검 (2026-11-25, 읽기 전용 확인 — 설치 안 함)
+
+> 2026-12-26: 아래는 그날 PC 기준 점검이다. 지금 상태와 빌드 방법은 `docs/google-play.md`를 본다.
 Godot는 self-contained 모드: 데이터는 `D:\gamedev\_tools\editor_data\` (사용자 폴더 아님).
 
 ## ① 갖춰진 것
