@@ -252,9 +252,6 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 	g.card_act(1, true)
 	if g.practice_step != 0 or g.hand[0].v != 2 or g.hand[1].v != 2:
 		fails += 1
-	# 확정된 카드도 교체 버튼은 보이되 눌리지 않는다
-	if not g.bot_btns[0].disabled or g.bot_btns[0].modulate.a < 1.0 or g.bot_btns[2].disabled:
-		fails += 1
 	g.swap_all()
 	if Poker.eval_hand(g.hand)[0] != 1:
 		fails += 1

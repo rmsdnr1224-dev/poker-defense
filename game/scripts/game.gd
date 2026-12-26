@@ -1541,6 +1541,7 @@ func render() -> void:
 		top.text = "확정" if open else ("교체됨" if st == "swapped" else "확정됨")
 		top.disabled = not open
 		bot.disabled = not open
+		bot.modulate.a = 1.0 if open else 0.0
 		top.add_theme_color_override("font_disabled_color", Color("8fb3f0") if st == "swapped" else Color("7fe0c9"))
 		var labels: Array = card_lbls[i]
 		labels[0].texture = table.mark(Poker.face(c.v))
