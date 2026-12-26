@@ -198,3 +198,14 @@ func _quit() -> void:
 		quit_dim.show()
 	else:
 		get_tree().quit()
+
+
+## 안드로이드 뒤로 가기: 열린 창을 닫고, 없으면 종료
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	for modal in [credits_dim, stats_dim, quit_dim, setting_dim]:
+		if modal.visible:
+			modal.hide()
+			return
+	_quit()
