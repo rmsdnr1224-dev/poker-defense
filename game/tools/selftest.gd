@@ -298,10 +298,26 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 	g.sel_u = Vector2i(0, 0)
 	var unit := {"suit":"♠","rank":1,"role":"근접","cd":0.0,"atk_t":0.0}
 	g.grid[0][0] = unit
-	for change in [{"suit":"♥"}, {"role":"마법"}, {"rank":2}, {"plus":1}]:
+	for change in [{"role":"마법"}, {"rank":2}, {"plus":1}]:
 		g.grid[0][1] = unit.merged(change, true)
 		if not g._merge_materials(g.sel_u).is_empty():
 			fails += 1
+	# 문양은 달라도 조합된다. 같은 문양이 뒤에 있어도 재료로 먼저 쓰고, 결과는 선택한 유닛의 문양
+	g.grid[0][1] = unit.merged({"suit":"♥"}, true)
+	g.grid[0][2] = unit.duplicate()
+	if g._merge_materials(g.sel_u) != [Vector2i(2, 0)]:
+		fails += 1
+	g.grid[0][2] = null
+	for suit in Balance.SUITS:
+		unit.erase("plus")
+		g.grid[0][1] = unit.merged({"suit":suit}, true)
+		g._request_merge()
+		if not g.merge_dim.visible:
+			fails += 1
+		g._confirm_merge()
+		if unit.suit != "♠" or unit.get("plus", 0) != 1 or g.grid[0][1] != null:
+			fails += 1
+	unit.erase("plus")
 	g.grid[0][1] = unit.duplicate()
 	g.phase = "wave"
 	g._confirm_merge()
