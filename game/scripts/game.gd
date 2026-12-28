@@ -689,9 +689,11 @@ func sell_selected() -> void:
 	render()
 
 
-## 조합은 정비 시간에 배치된 유닛끼리만 한다. 선택한 유닛의 문양/자리/병과를 유지.
+## 조합은 정비 시간에 배치된 유닛끼리만 한다. 문양은 달라도 되고 (결정 89) 선택한 유닛의 문양/자리를 유지.
+## 재료는 문양이 같은 유닛부터 쓴다 — 숙적 상성에 쓸 다른 문양을 먼저 없애지 않게
 func _merge_materials(c: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
+	var others: Array[Vector2i] = []
 	if phase != "prep" or c == NONE:
 		return result
 	var u = grid[c.y][c.x]
@@ -701,12 +703,14 @@ func _merge_materials(c: Vector2i) -> Array[Vector2i]:
 		for x in B.COLS:
 			var other = grid[y][x]
 			if Vector2i(x,y) != c and other != null and other.rank == u.rank and other.role == u.role:
-				if other.suit != u.suit or other.get("plus", 0) != u.get("plus", 0):
+				if other.get("plus", 0) != u.get("plus", 0):
 					continue
-				result.append(Vector2i(x,y))
-				if result.size() == B.MERGE_COUNT - 1:
-					return result
-	return result
+				if other.suit == u.suit:
+					result.append(Vector2i(x,y))
+				else:
+					others.append(Vector2i(x,y))
+	result.append_array(others)
+	return result.slice(0, B.MERGE_COUNT - 1)
 
 
 func _request_merge() -> void:
@@ -718,10 +722,10 @@ func _request_merge() -> void:
 	var before: float = B.POWER[u.rank] * B.MERGE_POWER[level]
 	var after: float = B.POWER[u.rank] * B.MERGE_POWER[level + 1]
 	merge_note.text = "%s %s %s +%d  2기 → +%d  1기
-재료: %d행 %d칸
+재료: %s %d행 %d칸 · 문양 %s 유지
 기본 공격력 합: %s → %s" % [
 		u.suit, B.RANKS[u.rank], u.role, level, level + 1,
-		mats[0].y + 1, mats[0].x + 1, str(before * B.MERGE_COUNT), str(after)]
+		grid[mats[0].y][mats[0].x].suit, mats[0].y + 1, mats[0].x + 1, u.suit, str(before * B.MERGE_COUNT), str(after)]
 	merge_dim.show()
 
 
