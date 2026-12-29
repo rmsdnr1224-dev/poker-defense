@@ -236,8 +236,9 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 	var g = load("res://scenes/game.tscn").instantiate()
 	root.add_child(g)
 	var fails := 0
-	if not g.practice_mode or g.practice_step != 0 or g.autosave:
+	if not g.practice_mode or g.practice_step != g.Practice.KEEP or g.autosave or not g.practice_intro.visible:
 		fails += 1
+	g.practice_intro.hide()
 	g.step(10.0)
 	if g.timer != Balance.PREP or sd.data.run != old_run:
 		fails += 1
@@ -250,20 +251,29 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 		fails += 1
 	g.card_act(0, true)
 	g.card_act(1, true)
-	if g.practice_step != 0 or g.hand[0].v != 2 or g.hand[1].v != 2:
+	if g.practice_step != g.Practice.KEEP or g.hand[0].v != 2 or g.hand[1].v != 2:
 		fails += 1
 	g.swap_all()
+	g.card_act(2, true)
+	if g.practice_step != g.Practice.KEEP or g._practice_target() != g.top_btns[1]:
+		fails += 1
+	g.top_btns[1].pressed.emit()
+	if g.practice_step != g.Practice.SWAP or g.bot_btns[2].disabled or g.card_st[1] != "kept":
+		fails += 1
+	g.bot_btns[2].pressed.emit()
+	if g.practice_step != g.Practice.SUMMON or g.sum_btn.disabled or g.hand[2].v == 5:
+		fails += 1
 	if Poker.eval_hand(g.hand)[0] != 1:
 		fails += 1
 	g.summon()
-	if g.practice_step != 2 or g.pending.size() != 1:
+	if g.practice_step != g.Practice.PLACE or g.pending.size() != 1:
 		fails += 1
 	g.on_field(g._cell_rect(ally.x, ally.y).get_center())
 	g.on_field(Vector2(g.path_x(g.row_y(3)), g.row_y(3)))
 	var c := Vector2i(3, 3)
 	var at: Vector2 = g._cell_rect(c.x, c.y).get_center()
 	g.on_field(at)
-	if g.practice_step != 3 or g.grid[c.y][c.x] == null:
+	if g.practice_step != g.Practice.UPGRADE or g.grid[c.y][c.x] == null:
 		fails += 1
 	else:
 		var u = g.grid[c.y][c.x]
@@ -277,13 +287,22 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 		if g.grid != before:
 			fails += 1
 			print("FAIL 연습판 강화로 배치 유닛 변경")
-		if g.practice_step != 4 or g.lv[role] != 1 or g._merge_materials(c).size() != 1:
+		if g.practice_step != g.Practice.SELECT or g.lv[role] != 1 or g._merge_materials(c).size() != 1:
+			fails += 1
+		if g.sel_u != g.NONE:
+			fails += 1
+		g.on_field(at)
+		if g.practice_step != g.Practice.MERGE or g.sel_u != c or g.act_merge.disabled:
+			fails += 1
+		g._request_merge()
+		g.merge_dim.hide()
+		if g._practice_target() != g.act_merge or g.grid[ally.y][ally.x] == null:
 			fails += 1
 		g._request_merge()
 		if not g.merge_dim.visible:
 			fails += 1
 		g._confirm_merge()
-		if g.practice_step != 5 or g.grid[c.y][c.x].rank != rank or u.get("plus", 0) != 1 or g.grid[c.y][c.x].suit != suit or g.grid[c.y][c.x].role != role:
+		if g.practice_step != g.Practice.DONE or g.grid[c.y][c.x].rank != rank or u.get("plus", 0) != 1 or g.grid[c.y][c.x].suit != suit or g.grid[c.y][c.x].role != role:
 			fails += 1
 		if g.grid[ally.y][ally.x] != null or g.grid[c.y].filter(func(v): return v != null).size() != 1:
 			fails += 1

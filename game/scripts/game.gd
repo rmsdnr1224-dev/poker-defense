@@ -133,13 +133,15 @@ var merge_note: Label
 var act_merge: Button
 var practice_mode := false
 var practice_replay := false
-var practice_step := 0
+enum Practice { KEEP, SWAP, SUMMON, PLACE, UPGRADE, SELECT, MERGE, DONE }
+var practice_intro: Control
+var practice_step := Practice.KEEP
 var practice_cell := NONE
 const PRACTICE_ALLY := Vector2i(2, 3)
 const PRACTICE_PAIR := {"suit": "♠", "rank": 1, "role": "근접"}
 var practice_hint: Control
 var merge_yes: Button
-const PRACTICE_STEPS := ["1/5  카드 교체", "2/5  소환", "3/5  배치", "4/5  강화", "5/5  조합", "연습 완료"]
+const PRACTICE_STEPS := ["1/7  확정", "2/7  교체", "3/7  소환", "4/7  배치", "5/7  강화", "6/7  선택", "7/7  조합", "연습 완료"]
 
 
 # 칩 20더미 × 5개. 맨 위 칩은 12×8, 그 아래는 옆면 3픽셀씩 노출.
@@ -254,6 +256,7 @@ func _ready() -> void:
 	Game.practice_replay = false
 	if practice_mode:
 		autosave = false
+		practice_intro.show()
 	if run.is_empty() or not _resume(run):
 		new_game()
 
@@ -262,12 +265,14 @@ func _refresh_practice() -> void:
 	if not practice_mode:
 		return
 	for s in B.ROLES:
-		up_btns[s].disabled = practice_step != 3 or grid[practice_cell.y][practice_cell.x].role != s
-	go_btn.disabled = practice_step != 5
-	if practice_step == 0:
-		for button in top_btns:
-			button.disabled = true
-		sum_btn.disabled = true
+		up_btns[s].disabled = practice_step != Practice.UPGRADE or grid[practice_cell.y][practice_cell.x].role != s
+	go_btn.disabled = practice_step != Practice.DONE
+	if practice_step <= Practice.SUMMON:
+		for i in B.HAND_SIZE:
+			top_btns[i].disabled = practice_step != Practice.KEEP or i != 1
+			bot_btns[i].disabled = practice_step != Practice.SWAP or i != 2
+		all_btn.disabled = true
+		sum_btn.disabled = practice_step != Practice.SUMMON
 
 
 # 드래그와 확대 후에도 화면 안에 보이는 길 옆 빈칸을 우선 추천한다.
@@ -297,34 +302,50 @@ func _practice_tile() -> Rect2:
 
 
 func _practice_target() -> Control:
-	if practice_step < 2 and not card_open:
+	if practice_step < Practice.PLACE and not card_open:
 		return card_btn
 	match practice_step:
-		0: return bot_btns[2]
-		1: return sum_btn
-		3: return up_btns[grid[practice_cell.y][practice_cell.x].role]
-		4: return merge_yes if merge_dim.visible else act_merge
-		5: return go_btn
+		Practice.KEEP: return top_btns[1]
+		Practice.SWAP: return bot_btns[2]
+		Practice.SUMMON: return sum_btn
+		Practice.UPGRADE: return up_btns[grid[practice_cell.y][practice_cell.x].role]
+		Practice.MERGE: return merge_yes if merge_dim.visible else act_merge
+		Practice.DONE: return go_btn
 	return null
 
 
-func _practice_action() -> String:
-	if practice_step < 2 and not card_open:
-		return "카드 열기를 누르세요"
+func _practice_copy() -> Array:
+	if practice_step < Practice.PLACE and not card_open:
+		return ["카드 열기를 누르세요", "맵을 살펴본 뒤 카드로 돌아가세요."]
 	match practice_step:
-		0: return "5 아래의 교체를 누르세요"
-		1: return "원페어 근접 유닛을 소환해요"
-		2: return "금색 칸에 한 기 더 놓으세요"
-		3: return "근접 2기 공격력 +%d%%" % roundi(B.UP_DMG * 100)
-		4: return "조합하기를 누르세요" if merge_dim.visible else "두 유닛을 조합하세요"
-		_: return "연습 종료를 누르세요" if practice_replay else "실전 시작을 누르세요"
+		Practice.KEEP: return ["왼쪽 두 번째 카드의 확정을 누르세요", "같은 숫자 두 장이 원페어예요. 확정한 카드는 교체할 수 없어요."]
+		Practice.SWAP: return ["5 아래의 교체를 누르세요", "확정하지 않은 카드는 한 번씩 새 카드로 바꿀 수 있어요."]
+		Practice.SUMMON: return ["소환하기를 누르세요", "숫자 2가 한 쌍이라 근접 원페어예요. 높은 족보일수록 강해요."]
+		Practice.PLACE: return ["금색 빈칸에 근접 유닛을 놓으세요", "근접은 사거리가 짧아요. 길 옆에 놓으면 적을 자동으로 공격해요."]
+		Practice.UPGRADE: return ["근접 강화에 %d칩을 쓰세요" % up_cost("근접"), "근접 유닛 전체의 공격력이 %d%% 올라가요. 수는 그대로예요." % roundi(B.UP_DMG * 100)]
+		Practice.SELECT: return ["남길 유닛을 누르세요", "강화 완료! 두 근접 유닛 중 하나를 골라 조합해 보세요."]
+		Practice.MERGE:
+			if merge_dim.visible:
+				return ["조합하기를 누르세요", "한 기를 재료로 써요. 선택한 유닛은 자리와 문양을 유지해요."]
+			return ["조합 버튼을 누르세요", "족보와 병과, +단계가 같으면 문양이 달라도 조합할 수 있어요."]
+		_:
+			if practice_replay:
+				return ["연습 종료를 누르세요", "원페어 두 기가 +1 한 기로 합쳐졌어요. 메뉴로 돌아가요."]
+			return ["실전 시작을 누르세요", "+1 조합 성공! 새 패로 시작해요. 정비 %d초 후 전투가 시작돼요." % int(B.PREP)]
 
 
 func _draw_practice_hint() -> void:
-	if not practice_mode or help.visible or menu_dim.visible or setting_dim.visible or over.visible:
+	if not practice_mode or practice_intro.visible or help.visible or menu_dim.visible or setting_dim.visible or over.visible:
 		return
-	var target := _practice_target()
-	var r := _practice_tile() if practice_step == 2 else target.get_global_rect()
+	var r: Rect2
+	if practice_step == Practice.PLACE:
+		r = _practice_tile()
+	elif practice_step == Practice.SELECT:
+		var tile := _cell_rect(practice_cell.x, practice_cell.y)
+		var origin := field.position + (_off() - cam * cam_s).round()
+		r = Rect2(origin + tile.position * cam_s, tile.size * cam_s)
+	else:
+		r = _practice_target().get_global_rect()
 	if not r.has_area():
 		return
 	var layer := practice_hint
@@ -332,14 +353,15 @@ func _draw_practice_hint() -> void:
 	var gold := Table.GOLD.lerp(Color("fff0a4"), pulse_t)
 	# 강조 영역만 밝게 남긴다. 조합 확인창은 소모할 유닛을 읽을 수 있게 유지한다.
 	var focus := r
-	if practice_step == 2:
+	if practice_step == Practice.PLACE:
 		var ally := _cell_rect(PRACTICE_ALLY.x, PRACTICE_ALLY.y)
 		var origin := field.position + (_off() - cam * cam_s).round()
 		var buddy := Rect2(origin + ally.position * cam_s, ally.size * cam_s)
 		if absf(buddy.end.x - r.position.x) <= 2 * S * cam_s + 1 and is_equal_approx(buddy.position.y, r.position.y):
 			focus = r.merge(buddy)
-	if practice_step == 0 and card_open:
-		focus = r.merge(card_boxes[2].get_global_rect())
+	if practice_step <= Practice.SWAP and card_open:
+		focus = card_boxes[0].get_global_rect().merge(card_boxes[1].get_global_rect())
+		focus = focus.merge(r)
 	var cut := focus.grow(3).intersection(Rect2(Vector2.ZERO, layer.size))
 	if not merge_dim.visible:
 		var shade := Color(0.03, 0.02, 0.06, 0.42)
@@ -347,19 +369,20 @@ func _draw_practice_hint() -> void:
 		layer.draw_rect(Rect2(0, cut.end.y, layer.size.x, layer.size.y - cut.end.y), shade)
 		layer.draw_rect(Rect2(0, cut.position.y, cut.position.x, cut.size.y), shade)
 		layer.draw_rect(Rect2(cut.end.x, cut.position.y, layer.size.x - cut.end.x, cut.size.y), shade)
-	# 단계 표식과 지시문을 분리해 한 줄로 보여 준다.
-	layer.draw_rect(Rect2(12, 123, 696, 88), Table.DARK)
-	layer.draw_rect(Rect2(15, 126, 690, 82), Table.GOLD, false, 4)
-	layer.draw_rect(Rect2(24, 135, 192, 64), Table.GOLD)
-	layer.draw_string(font, Vector2(24, 177), PRACTICE_STEPS[practice_step], HORIZONTAL_ALIGNMENT_CENTER, 192, 27, Table.DARK)
-	layer.draw_string(font, Vector2(218, 179), _practice_action(), HORIZONTAL_ALIGNMENT_CENTER, 478, 34, Color.WHITE)
+	var copy := _practice_copy()
+	layer.draw_rect(Rect2(12, 123, 696, 90), Table.DARK)
+	layer.draw_rect(Rect2(14, 125, 692, 86), Table.GOLD, false, 3)
+	layer.draw_rect(Rect2(23, 132, 150, 37), Table.GOLD)
+	layer.draw_string(font, Vector2(23, 159), PRACTICE_STEPS[practice_step], HORIZONTAL_ALIGNMENT_CENTER, 150, 24, Table.DARK)
+	layer.draw_string(font, Vector2(178, 162), copy[0], HORIZONTAL_ALIGNMENT_CENTER, 518, 29, Color.WHITE)
+	layer.draw_string(font, Vector2(22, 198), copy[1], HORIZONTAL_ALIGNMENT_CENTER, 676, 22, Table.PAPER)
 	layer.draw_rect(r.grow(3), Table.DARK, false, 9)
 	layer.draw_rect(r.grow(3), gold, false, 5)
 	# 첫 카드는 숫자와 병과를 가리지 않도록 아래에서 가리킨다.
 	var gap := 13 + roundf(9 * pulse_t)
 	var tip := Vector2(r.get_center().x, r.position.y - gap)
 	var angle := 0.0
-	if practice_step == 0 and card_open:
+	if (practice_step == Practice.SWAP and card_open) or (practice_step == Practice.SELECT and r.position.y < 278):
 		tip.y = r.end.y + gap
 		angle = PI
 	elif merge_dim.visible:
@@ -375,7 +398,7 @@ func _draw_practice_hint() -> void:
 
 
 func _finish_practice() -> void:
-	if not practice_mode or practice_step != 5:
+	if not practice_mode or practice_step != Practice.DONE:
 		return
 	practice_mode = false
 	SaveData.data.tutorial_done = true
@@ -390,7 +413,7 @@ func _finish_practice() -> void:
 # ================= 판 진행 =================
 
 func new_game() -> void:
-	practice_step = 0
+	practice_step = Practice.KEEP
 	practice_cell = NONE
 	round_no = 1
 	chips = B.START_CHIPS
@@ -424,9 +447,8 @@ func start_prep() -> void:
 	prep_cut = 0.0
 	card_st = ["open", "open", "open", "open", "open"]
 	if practice_mode:
-		# 2 두 장은 일괄 교체에도 유지하고 나머지 숫자는 서로 겹치지 않게 한다.
+		# 첫 2만 확정해 두고 두 번째 2는 직접 지키게 한다.
 		card_st[0] = "kept"
-		card_st[1] = "kept"
 		hand = [{"v":2,"s":"♠"},{"v":2,"s":"♥"},{"v":5,"s":"♦"},{"v":9,"s":"♣"},{"v":13,"s":"♠"}]
 		deck = [{"v":3,"s":"♥"},{"v":6,"s":"♦"},{"v":10,"s":"♣"},{"v":12,"s":"♠"},{"v":14,"s":"♥"}]
 	else:
@@ -507,23 +529,28 @@ func _resume(run: Dictionary) -> bool:
 
 ## 카드마다 '교체' 또는 '확정' 중 하나만, 한 번 누르면 되돌릴 수 없음
 func card_act(i: int, swap: bool) -> void:
-	if phase != "prep" or summoned or card_st[i] != "open" or (practice_mode and practice_step == 0 and not swap):
+	if phase != "prep" or summoned or card_st[i] != "open":
+		return
+	if practice_mode and not ((practice_step == Practice.KEEP and i == 1 and not swap)
+			or (practice_step == Practice.SWAP and i == 2 and swap)):
 		return
 	if swap:
 		hand[i] = deck.pop_front()
 		card_st[i] = "swapped"
-		if practice_mode and practice_step == 0:
-			practice_step = 1
+		if practice_mode and practice_step == Practice.SWAP:
+			practice_step = Practice.SUMMON
 		_pop(card_boxes[i])
 		Sfx.play("swap")
 	else:
 		card_st[i] = "kept"
+		if practice_mode:
+			practice_step = Practice.SWAP
 		Sfx.play("card")
 	render()
 
 
 func swap_all() -> void:
-	if phase != "prep" or summoned:
+	if practice_mode or phase != "prep" or summoned:
 		return
 	for i in B.HAND_SIZE:
 		if card_st[i] == "open":
@@ -531,13 +558,11 @@ func swap_all() -> void:
 			card_st[i] = "swapped"
 			_pop(card_boxes[i])
 	Sfx.play("swap")
-	if practice_mode and practice_step == 0:
-		practice_step = 1
 	render()
 
 
 func summon() -> void:
-	if phase != "prep" or summoned or (practice_mode and practice_step != 1):
+	if phase != "prep" or summoned or (practice_mode and practice_step != Practice.SUMMON):
 		return
 	var ev := Poker.eval_hand(hand)
 	summoned = true
@@ -548,7 +573,7 @@ func summon() -> void:
 	else:
 		# 동점 문양 무작위 선택은 실전에서만 사용한다.
 		pending.append(PRACTICE_PAIR.duplicate())
-		practice_step = 2
+		practice_step = Practice.PLACE
 	sel_p = 0
 	sel_p_pick = false
 	card_open = false  # 소환하면 맵으로 돌아가서 배치
@@ -735,7 +760,7 @@ func _request_merge() -> void:
 func _confirm_merge() -> void:
 	merge_dim.hide()
 	var mats := _merge_materials(sel_u)
-	if mats.size() != B.MERGE_COUNT - 1 or (practice_mode and practice_step != 4):
+	if mats.size() != B.MERGE_COUNT - 1 or (practice_mode and practice_step != Practice.MERGE):
 		return
 	var u = grid[sel_u.y][sel_u.x]
 	for c in mats:
@@ -748,7 +773,7 @@ func _confirm_merge() -> void:
 	Sfx.play("big")
 	show_toast(B.RANKS[u.rank] + " 조합 완료", u.rank)
 	if practice_mode:
-		practice_step = 5
+		practice_step = Practice.DONE
 	else:
 		_autosave()
 	render()
@@ -759,7 +784,7 @@ func up_cost(role: String) -> int:
 
 
 func upgrade(role: String) -> void:
-	if practice_mode and (practice_step != 3 or grid[practice_cell.y][practice_cell.x].role != role):
+	if practice_mode and (practice_step != Practice.UPGRADE or grid[practice_cell.y][practice_cell.x].role != role):
 		return
 	var c := up_cost(role)
 	if chips < c:
@@ -769,8 +794,10 @@ func upgrade(role: String) -> void:
 		SaveData.stat_add("ups")
 	lv[role] += 1
 	if practice_mode:
-		sel_u = practice_cell
-		practice_step = 4
+		sel_u = NONE
+		practice_step = Practice.SELECT
+		cam = _cell_rect(practice_cell.x, practice_cell.y).get_center() - VIEW / (2 * cam_s)
+		_clamp_cam()
 	render()
 
 
@@ -809,9 +836,15 @@ func cell_at(w: Vector2):
 
 
 func on_field(w: Vector2) -> void:
-	if practice_mode and practice_step != 2:
-		return
 	var c = cell_at(w)
+	if practice_mode and practice_step == Practice.SELECT:
+		if c == practice_cell or c == PRACTICE_ALLY:
+			sel_u = c
+			practice_step = Practice.MERGE
+			render()
+		return
+	if practice_mode and practice_step != Practice.PLACE:
+		return
 	# 길이나 기존 유닛을 눌러도 대기 유닛 선택을 유지한다.
 	if practice_mode and (c == null or grid[c.y][c.x] != null):
 		return
@@ -850,7 +883,7 @@ func on_field(w: Vector2) -> void:
 		sel_p_pick = false
 		if practice_mode:
 			practice_cell = c
-			practice_step = 3
+			practice_step = Practice.UPGRADE
 			sel_u = c
 		render()
 		return
@@ -1081,7 +1114,7 @@ func _process(delta: float) -> void:
 		var sec := ceili(timer)
 		timer_lbl.text = "연습" if practice_mode else "%d초" % sec
 		timer_lbl.add_theme_color_override("font_color", Color("f59a8a") if sec <= 5 else FieldGuide.GOLD)
-		go_btn.text = (("연습 종료" if practice_replay else "실전 시작") if practice_step == 5 else "연습 중") if practice_mode else "시작  ·  %d초" % sec
+		go_btn.text = (("연습 종료" if practice_replay else "실전 시작") if practice_step == Practice.DONE else "연습 중") if practice_mode else "시작  ·  %d초" % sec
 	elif phase == "wave":
 		go_btn.text = "웨이브 중"
 		if _hud_signature() != _hud_key:  # 칩·칩벽이 그대로면 글자·색을 매 프레임 다시 쓰지 않는다
@@ -1110,6 +1143,8 @@ func _to_world(sp: Vector2) -> Vector2:
 
 ## 줌은 정해진 단계로만 (도트가 고르게 보이도록). sp 화면 위치의 전장 지점을 고정한 채 단계 이동
 func _zoom_step(sp: Vector2, delta: int) -> void:
+	if practice_mode and practice_step == Practice.SELECT:
+		return
 	var ni := clampi(zoom_i + delta, 0, B.ZOOM_STEPS.size() - 1)
 	if ni == zoom_i:
 		return
@@ -1166,7 +1201,7 @@ func _ptr_move(id: int, p: Vector2) -> void:
 	elif drag:
 		if p.distance_to(drag.s) > TAP_MOVE:
 			drag.moved = true
-		if drag.moved:
+		if drag.moved and not (practice_mode and practice_step == Practice.SELECT):
 			cam = drag.c - (p - drag.s) / cam_s
 			_clamp_cam()
 
@@ -1647,7 +1682,7 @@ func _fill_act(u, placed: bool) -> void:
 	act_btns.get_child(2).disabled = practice_mode
 	act_merge.visible = placed
 	var count := _merge_materials(sel_u).size() if placed else 0
-	act_merge.disabled = not placed or count != B.MERGE_COUNT - 1 or (practice_mode and practice_step != 4)
+	act_merge.disabled = not placed or count != B.MERGE_COUNT - 1 or (practice_mode and practice_step != Practice.MERGE)
 	act_merge.text = "조합 %d/%d" % [count + 1, B.MERGE_COUNT] if level < B.MERGE_MAX else "최대 +3"
 	if placed and count == 0 and level < B.MERGE_MAX and _has_other_level(u):
 		act_merge.text = "단계가 달라요"  # 전장에는 +단계가 안 보여서, 같아 보이는데 안 되는 이유를 알려 준다
@@ -2107,3 +2142,13 @@ func _build_ui() -> void:
 	practice_hint.mouse_filter = MOUSE_FILTER_IGNORE
 	practice_hint.draw.connect(_draw_practice_hint)
 	practice_hint.hide()
+
+	m = UI.modal(self, "칩벽을 지켜라!")
+	practice_intro = m[0]
+	for line in ["%d라운드까지 칩벽을 지키면 승리해요.\n적이 벽을 공격해 체력이 0이 되면 패배해요." % B.LAST,
+			"매 라운드 카드 5장으로 족보를 만들고\n유닛을 한 기 소환해 길 옆에 배치하세요.",
+			"연습 중에는 시간이 흐르지 않아요.\n금색 화살표를 따라 해 보세요."]:
+		m[1].add_child(UI.label(line, 25, Table.PAPER))
+	var begin := UI.button("카드 5장 받기", practice_intro.hide, UI.BTN, Color.WHITE, Vector2(0, 76), 28)
+	UI.skin(begin, "go")
+	m[1].add_child(begin)
