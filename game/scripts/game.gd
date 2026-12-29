@@ -453,7 +453,7 @@ func start_prep() -> void:
 ## 정비 시간 시작 시점만 저장한다 (웨이브 중 상태는 저장하지 않음 → 적·이펙트를 담을 필요가 없음)
 
 func _autosave() -> void:
-	if not autosave:
+	if not autosave or phase != "prep":  # 전투 중 조합은 저장하지 않는다 (이어하기로 같은 라운드 칩을 또 받지 않게)
 		return
 	SaveData.save_run({"round": round_no, "chips": chips, "wall": wall, "stacks": Array(stack_heights), "lv": lv, "grid": grid,
 		"deck": deck, "hand": hand, "card_st": card_st, "pending": pending, "summoned": summoned})
@@ -749,7 +749,7 @@ func _confirm_merge() -> void:
 	show_toast(B.RANKS[u.rank] + " 조합 완료", u.rank)
 	if practice_mode:
 		practice_step = 5
-	elif phase == "prep":  # 전투 중 상태는 저장하지 않는다 (이어하기로 같은 라운드 칩을 또 받지 않게)
+	else:
 		_autosave()
 	render()
 
@@ -842,16 +842,16 @@ func on_field(w: Vector2) -> void:
 	if sel_p >= 0 and sel_p < pending.size():
 		grid[c.y][c.x] = _placed(pending[sel_p], c)
 		pending.remove_at(sel_p)
+		if not practice_mode and phase == "prep" and summoned and pending.is_empty() and timer > B.PLACED_PREP:
+			prep_cut = timer - B.PLACED_PREP
+			timer = B.PLACED_PREP
+			show_toast("전투까지 %d초" % int(timer), 0)
 		sel_p = 0 if pending else -1
 		sel_p_pick = false
 		if practice_mode:
 			practice_cell = c
 			practice_step = 3
 			sel_u = c
-		elif phase == "prep" and summoned and pending.is_empty() and timer > B.PLACED_PREP:
-			prep_cut = timer - B.PLACED_PREP
-			timer = B.PLACED_PREP
-			show_toast("전투까지 %d초" % int(timer), 0)
 		render()
 		return
 	if sel_u != NONE:  # 빈 칸으로 옮기기
