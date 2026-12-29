@@ -66,6 +66,7 @@ const EXAMPLES := ["K♠ 9♥ 7♦ 4♣ 2♥", "8♠ 8♥ K♦ 5♣ 2♠", "8♠
 # ---------- 판 / 라운드 ----------
 const LAST := 52  # 52라운드 = 카드 한 벌
 const PREP := 30.0  # 정비 시간(초). 배속과 무관하게 실제 시간으로 흐름
+const PLACED_PREP := 3.0  # 소환한 유닛을 모두 배치하면 남은 정비 시간을 이만큼으로 줄인다 (결정 92)
 const START_CHIPS := 30
 const WALL_HP := 100.0
 const HAND_SIZE := 5

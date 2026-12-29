@@ -319,11 +319,62 @@ func _practice_and_merge(sd: Node, game: Node) -> int:
 			fails += 1
 	unit.erase("plus")
 	g.grid[0][1] = unit.duplicate()
-	g.phase = "wave"
+	g.phase = "over"
 	g._confirm_merge()
 	if g.grid[0][1] == null:
 		fails += 1
+	# 전투 중 조합: 확인 창이 떠 있으면 전투가 멈추고, 공격 대기 시간은 유지되고, 저장은 하지 않는다
+	g.phase = "wave"
+	g.autosave = true
+	unit.cd = 0.5
+	g.render()
+	var saved_run: Dictionary = sd.data.run.duplicate(true)
+	g._request_merge()
+	var wave_at: float = g.wave_t
+	g.step(1.0)
+	if not g.merge_dim.visible or g.act_merge.disabled or g.wave_t != wave_at:
+		fails += 1
+	g._confirm_merge()
+	if g.grid[0][1] != null or unit.get("plus", 0) != 1 or unit.cd != 0.5 or sd.data.run != saved_run:
+		fails += 1
+	g.autosave = false
+	unit.cd = 0.0
 	g.phase = "prep"
+	g.grid[0][1] = {"suit":"♠","rank":1,"role":"근접","cd":0.0,"atk_t":0.0}  # 단계만 다르면 이유를 보여 준다
+	g.render()
+	if not g.act_merge.disabled or g.act_merge.text != "단계가 달라요":
+		fails += 1
+	g.grid[0][1] = null
+	# 소환한 유닛을 배치하면 3초 뒤 전투가 시작된다 (배치 전에는 줄지 않는다)
+	g.start_prep()
+	g.summon()
+	if g.timer != Balance.PREP:
+		fails += 1
+	g.on_field(g._cell_rect(4, 5).get_center())
+	if g.pending or g.timer != Balance.PLACED_PREP or g.phase != "prep":
+		fails += 1
+	g.step(2.9)
+	if g.phase != "prep":
+		fails += 1
+	g.step(0.2)
+	if g.phase != "wave":
+		fails += 1
+	g.start_prep()
+	if g.timer != Balance.PREP:
+		fails += 1
+	g.grid[5][4] = null
+	# 일시정지 중에는 계속하기와 족보만 남고, 설정 창에서 돌아오면 가림막도 사라진다
+	g._toggle_pause()
+	if not g.pause_dim.visible or not g.speed_btn.disabled or g.pause_btn.disabled:
+		fails += 1
+	g._toggle_pause()
+	g._open_menu()
+	if g.pause_dim.visible or not g.paused:
+		fails += 1
+	g._restart_cancel()
+	if g.pause_dim.visible or g.paused or g.speed_btn.disabled:
+		fails += 1
+	g.sel_u = Vector2i(0, 0)
 	for rank in Balance.RANKS.size():
 		unit.rank = rank
 		unit.erase("plus")

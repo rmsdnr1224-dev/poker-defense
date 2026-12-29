@@ -45,6 +45,7 @@ var burst_t := 0.0  # 소환 순간 화면 중앙 터짐 빛 남은 시간
 var spark := {}  # 칸(Vector2i) → 받침 반짝임 남은 시간
 var fx := []
 var timer := 0.0
+var prep_cut := 0.0  # 배치를 마쳐 건너뛴 정비 시간 (쓴 시간 기록에서 뺀다)
 var deck := []
 var hand := []
 var card_st := []  # open / swapped / kept
@@ -124,6 +125,7 @@ var help: FieldGuide
 var over: Control
 var over_lbl: Label
 var over_sub: Label
+var pause_dim: Control  # 일시정지 가림막: 떠 있는 동안 계속하기와 족보만 누를 수 있다
 var menu_dim: Control  # 설정 버튼 창 (다시 시작·시작 화면·설정·계속하기)
 var setting_dim: Control  # 그 안의 설정 창 (언어·소리)
 var merge_dim: Control
@@ -419,6 +421,7 @@ func new_game() -> void:
 func start_prep() -> void:
 	phase = "prep"
 	timer = B.PREP
+	prep_cut = 0.0
 	card_st = ["open", "open", "open", "open", "open"]
 	if practice_mode:
 		# 2 두 장은 일괄 교체에도 유지하고 나머지 숫자는 서로 겹치지 않게 한다.
@@ -590,7 +593,7 @@ func start_wave() -> void:
 	if phase != "prep":
 		return
 	SaveData.stat_add("prep_given", B.PREP)  # 정비 시간: 준 시간 / 쓴 시간 (일찍 시작하면 남은 만큼 안 씀)
-	SaveData.stat_add("prep_used", B.PREP - maxf(timer, 0.0))
+	SaveData.stat_add("prep_used", B.PREP - prep_cut - maxf(timer, 0.0))
 	SaveData.stat_max("best", round_no)
 	if not summoned:
 		summon()
@@ -689,12 +692,12 @@ func sell_selected() -> void:
 	render()
 
 
-## 조합은 정비 시간에 배치된 유닛끼리만 한다. 문양은 달라도 되고 (결정 89) 선택한 유닛의 문양/자리를 유지.
+## 조합은 정비·전투 중에 배치된 유닛끼리만 한다 (결정 91). 문양은 달라도 되고 (결정 89) 선택한 유닛의 문양/자리를 유지.
 ## 재료는 문양이 같은 유닛부터 쓴다 — 숙적 상성에 쓸 다른 문양을 먼저 없애지 않게
 func _merge_materials(c: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var others: Array[Vector2i] = []
-	if phase != "prep" or c == NONE:
+	if phase == "over" or c == NONE:
 		return result
 	var u = grid[c.y][c.x]
 	if u == null or u.get("plus", 0) >= B.MERGE_MAX:
@@ -738,14 +741,15 @@ func _confirm_merge() -> void:
 	for c in mats:
 		grid[c.y][c.x] = null
 	u["plus"] = u.get("plus", 0) + 1
-	u.cd = 0.0
-	u.atk_t = 0.0
+	if phase == "prep":  # 전투 중에는 공격 대기 시간을 그대로 둔다 (조합으로 한 번 더 때리지 않게)
+		u.cd = 0.0
+		u.atk_t = 0.0
 	spark[sel_u] = BASE_SPARK_SEC
 	Sfx.play("big")
 	show_toast(B.RANKS[u.rank] + " 조합 완료", u.rank)
 	if practice_mode:
 		practice_step = 5
-	else:
+	elif phase == "prep":  # 전투 중 상태는 저장하지 않는다 (이어하기로 같은 라운드 칩을 또 받지 않게)
 		_autosave()
 	render()
 
@@ -844,6 +848,10 @@ func on_field(w: Vector2) -> void:
 			practice_cell = c
 			practice_step = 3
 			sel_u = c
+		elif phase == "prep" and summoned and pending.is_empty() and timer > B.PLACED_PREP:
+			prep_cut = timer - B.PLACED_PREP
+			timer = B.PLACED_PREP
+			show_toast("전투까지 %d초" % int(timer), 0)
 		render()
 		return
 	if sel_u != NONE:  # 빈 칸으로 옮기기
@@ -916,8 +924,10 @@ static func row_y(r: int) -> float:
 
 
 func step(dt: float) -> void:
+	if merge_dim.visible:  # 조합 확인 중에는 정비 시간도 전투도 멈춘다
+		return
 	if phase == "prep":  # 정비 시간은 배속과 무관
-		if practice_mode or merge_dim.visible:  # 연습판과 조합 확인 중에는 정비 시간이 흐르지 않는다
+		if practice_mode:  # 연습판에서는 정비 시간이 흐르지 않는다
 			return
 		timer -= dt
 		if timer <= 0:
@@ -1038,7 +1048,7 @@ func show_toast(text: String, r: int) -> void:
 func _process(delta: float) -> void:
 	var dt := minf(0.05, delta)
 	clock += dt
-	if not paused:  # 일시정지: 시간만 멈추고 배치·업그레이드·카드 조작은 가능
+	if not paused:  # 일시정지: 시간이 멈추고, 조작은 pause_dim 이 막는다 (결정 93)
 		merge_clock = fmod(merge_clock + dt, MERGE_FX[0] * MERGE_FX[1])
 		for i in range(falling_chips.size() - 1, -1, -1):
 			var drop := falling_chips[i]
@@ -1424,10 +1434,6 @@ func _draw_field() -> void:
 			var pop := clampf((1.6 - toast.t) / TOAST_POP_SEC, 0.0, 1.0)
 			fs = roundi(fs * lerpf(TOAST_POP_SCALE, 1.0, 1.0 - pow(1.0 - pop, 3)))
 		_text(VIEW / 2, toast.text, fs, Color(UI.GOLD if toast.big else Color.WHITE, a), 8)
-	if paused:
-		f.draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0, 0, 0, 0.35))
-		_text(VIEW / 2 + Vector2(0, -40), "일시정지", 56, Color.WHITE, 8)
-		_text(VIEW / 2 + Vector2(0, 14), "배치·이동·판매·업그레이드는 가능", 22, Color.WHITE, 5)
 
 
 ## 숙적 등장 리본 200×28 + 초상 32×32. 좌표는 docs/art/ui-spec.md 5장 표 그대로 (논리 px × 3)
@@ -1588,7 +1594,7 @@ func render() -> void:
 	if prep and not summoned:
 		sel_lbl.text = "교체 가능  ·  %d장" % card_st.count("open") if card_st.has("open") else "교체 완료  ·  소환하기를 누르세요"
 	elif not prep:
-		sel_lbl.text = "웨이브 중 · 유닛 이동·판매 가능"
+		sel_lbl.text = "웨이브 중 · 이동·판매·조합 가능"
 	else:
 		sel_lbl.text = "유닛 선택: 이동·판매·조합"
 	_refresh_practice()
@@ -1643,6 +1649,17 @@ func _fill_act(u, placed: bool) -> void:
 	var count := _merge_materials(sel_u).size() if placed else 0
 	act_merge.disabled = not placed or count != B.MERGE_COUNT - 1 or (practice_mode and practice_step != 4)
 	act_merge.text = "조합 %d/%d" % [count + 1, B.MERGE_COUNT] if level < B.MERGE_MAX else "최대 +3"
+	if placed and count == 0 and level < B.MERGE_MAX and _has_other_level(u):
+		act_merge.text = "단계가 달라요"  # 전장에는 +단계가 안 보여서, 같아 보이는데 안 되는 이유를 알려 준다
+
+
+## 족보·병과는 같은데 조합 단계만 다른 유닛이 전장에 있는가
+func _has_other_level(u: Dictionary) -> bool:
+	for row in grid:
+		for other in row:
+			if other != null and other.rank == u.rank and other.role == u.role and other.get("plus", 0) != u.get("plus", 0):
+				return true
+	return false
 
 
 func _sync_top_buttons() -> void:
@@ -1652,6 +1669,14 @@ func _sync_top_buttons() -> void:
 	pause_btn.text = "▶" if paused else "⏸"
 	UI.paint(pause_btn, Color("7e1f12") if paused else FieldGuide.INK, FieldGuide.PAPER, 8, FieldGuide.LINE)
 	table.button(pause_btn, Color("972f1d") if paused else Table.WOOD)
+	pause_dim.visible = paused and not menu_dim.visible
+	practice_hint.modulate.a = 0.0 if pause_dim.visible else 1.0
+	for i in [5, 6]:  # 설정·배속 (족보와 ▶ 만 남긴다)
+		(pause_btn.get_parent().get_child(i) as Button).disabled = pause_dim.visible
+	if paused:  # 누르고 있던 손가락이 멈춘 뒤 배치로 이어지지 않게
+		ptrs.clear()
+		drag = null
+		pinch = null
 
 
 # ================= 버튼 =================
@@ -1678,8 +1703,8 @@ func _toggle_speed() -> void:
 func _open_menu() -> void:
 	was_paused = paused
 	paused = true
-	_sync_top_buttons()
 	menu_dim.show()
+	_sync_top_buttons()
 
 
 func _restart_now() -> void:
@@ -2001,6 +2026,24 @@ func _build_ui() -> void:
 	act_col.add_child(ab)
 	act_col.add_child(act_btns)
 	act_bar.add_child(act_col)
+
+	# ---- 일시정지 가림막 (상단 버튼 줄 아래 전부를 덮는다) ----
+	pause_dim = ColorRect.new()
+	pause_dim.color = Color(0, 0, 0, 0.6)
+	pause_dim.visible = false
+	_place(pause_dim, Vector2(0, TOP_BAR_H), Vector2(720, 1280 - TOP_BAR_H))
+	var pc := VBoxContainer.new()
+	pc.alignment = BoxContainer.ALIGNMENT_CENTER
+	pc.add_theme_constant_override("separation", 24)
+	pc.set_anchors_preset(PRESET_FULL_RECT)
+	pause_dim.add_child(pc)
+	pc.add_child(UI.label("일시정지", 56))
+	for spec in [["계속하기", _toggle_pause, "go"],
+			["족보·확률", func(): help.open_for(Poker.eval_hand(hand)[0]), "normal"]]:
+		var b := UI.button(spec[0], spec[1], UI.BTN, Color.WHITE, Vector2(300, 76), 30)
+		UI.skin(b, spec[2])
+		b.size_flags_horizontal = SIZE_SHRINK_CENTER
+		pc.add_child(b)
 
 	# ---- 전장 안내 ----
 	help = FieldGuide.new()
